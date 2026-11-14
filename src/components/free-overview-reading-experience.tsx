@@ -123,7 +123,7 @@ export function FreeOverviewReadingExperience({
     ...additionalTopics.map(topic => ({
       id: `luan-${topic.id}`,
       title: topic.title,
-      excerpt: overviewExcerpt(topic.body || topic.situation),
+      excerpt: overviewExcerpt(topic.body),
       icon: LIFE_ICONS[topic.id],
     })),
   ];
@@ -148,7 +148,7 @@ export function FreeOverviewReadingExperience({
                       <span>{title}</span><ChevronRight className="free-reading-topic-arrow" size={16} aria-hidden="true" />
                     </a>
                   </th>
-                  <td>{excerpt || "Mở phần luận giải để đọc chi tiết."}</td>
+                  <td>{excerpt || "Chưa đủ căn cứ để luận cụ thể."}</td>
                 </tr>
               ))}
             </tbody>
@@ -164,7 +164,10 @@ export function FreeOverviewReadingExperience({
             data-ad-view="free_overview_section_viewed" data-reading-section={section.number} data-offer-context={section.tone}>
             <h3><span className="free-reading-icon"><Icon size={22} aria-hidden="true" /></span>{section.navTitle}</h3>
             <MarkdownContent content={section.body} />
-            {section.selfCheck && <p>{cleanMarkdownText(section.selfCheck).replace(/^(Để tự đối chiếu|Tự kiểm tra)[:,]?\s*/iu, "").replace(/^./u, letter => letter.toLocaleUpperCase("vi"))}</p>}
+            {section.selfCheck && <details className="free-overview-evidence">
+              <summary>Tự đối chiếu với thực tế</summary>
+              <p>{cleanMarkdownText(section.selfCheck).replace(/^(Để tự đối chiếu|Tự kiểm tra)[:,]?\s*/iu, "").replace(/^./u, letter => letter.toLocaleUpperCase("vi"))}</p>
+            </details>}
             {section.evidence && <details className="free-overview-evidence">
               <summary>Căn cứ từ lá số</summary>
               <MarkdownContent content={section.evidence} />
@@ -182,7 +185,8 @@ export function FreeOverviewReadingExperience({
           <section key={topic.palace} id={`luan-${topic.id}`} className="free-reading-topic">
             <h3><span className="free-reading-icon"><Icon size={22} aria-hidden="true" /></span>{topic.title}</h3>
             {topic.body && <p>{topic.body}</p>}
-            <p>{topic.situation}</p>
+            {topic.interpretation.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
+            {!topic.body && <p>Lá số của bạn chưa đủ căn cứ để luận cụ thể ở phần này.</p>}
             {topic.evidence && <details className="free-overview-evidence">
               <summary>Căn cứ từ lá số</summary>
               <p>{topic.evidence}</p>

@@ -33,6 +33,8 @@ describe("free reading block builder", () => {
     expect(topics.map(topic => topic.id)).toEqual(["tinh-duyen", "gia-dinh", "cong-viec"]);
     expect(topics.some(topic => topic.body)).toBe(true);
     for (const topic of topics.filter(topic => topic.body)) {
+      expect(topic.interpretation).toHaveLength(3);
+      expect(topic.interpretation.every(paragraph => paragraph.trim().length > 0)).toBe(true);
       const palace = sampleChart.palaces.find(item => item.name === topic.palace)!;
       expect(topic.evidence).toContain(`cung ${palace.name} tại ${palace.branch}`);
       expect(palace.mainStars.some(star => topic.evidence.startsWith(star))).toBe(true);

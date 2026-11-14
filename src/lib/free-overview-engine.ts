@@ -30,9 +30,18 @@ const interpretationRules = loadInterpretationRules();
 
 export function freeLifeTopics(chart: TuViChart) {
   return ([
-    { id: "tinh-duyen", palace: "Phu Thê", title: "Tình duyên", situation: "Hãy nhớ một lần bạn thấy khó nói ra điều mình mong ở người kia. Bạn đã nói thẳng điều mình cần, hay chờ họ tự nhận ra?", deeper: "Bản chuyên sâu đọc thêm Phu Thê cùng Mệnh và Phúc Đức để xem điều bạn cần ở một mối quan hệ và cách hai người có thể trao đổi khi khác ý." },
-    { id: "gia-dinh", palace: "Phúc Đức", title: "Gia đình", situation: "Khi người nhà nhờ một việc, thử để ý phần nào bạn nhận vì muốn giúp và phần nào bạn nhận vì ngại làm họ buồn. Nếu đang quá sức, nói rõ phần mình làm được trước khi nhận lời.", deeper: "Bản chuyên sâu đi thêm vào Phụ Mẫu và Điền Trạch để bạn đối chiếu kỳ vọng của người thân, cách chia trách nhiệm và chuyện ổn định chỗ ở." },
-    { id: "cong-viec", palace: "Quan Lộc", title: "Sự nghiệp và công danh", situation: "Nếu đang làm nhiều mà vẫn khó được ghi nhận, thử chọn một việc có kết quả rõ ràng và hỏi người giao việc họ dùng tiêu chí nào để đánh giá.", deeper: "Bản chuyên sâu đối chiếu Quan Lộc với Mệnh và Tài Bạch để xem môi trường làm việc, đường phát triển và cách tạo thu nhập có hỗ trợ nhau hay không." },
+    {
+      id: "tinh-duyen", palace: "Phu Thê", title: "Tình duyên",
+      deeper: "Bản chuyên sâu đọc thêm Phu Thê cùng Mệnh và Phúc Đức để xem điều bạn cần ở một mối quan hệ và cách hai người có thể trao đổi khi khác ý.",
+    },
+    {
+      id: "gia-dinh", palace: "Phúc Đức", title: "Gia đình",
+      deeper: "Bản chuyên sâu đi thêm vào Phụ Mẫu và Điền Trạch để bạn đối chiếu kỳ vọng của người thân, cách chia trách nhiệm và chuyện ổn định chỗ ở.",
+    },
+    {
+      id: "cong-viec", palace: "Quan Lộc", title: "Sự nghiệp và công danh",
+      deeper: "Bản chuyên sâu đối chiếu Quan Lộc với Mệnh và Tài Bạch để xem môi trường làm việc, đường phát triển và cách tạo thu nhập có hỗ trợ nhau hay không.",
+    },
   ] as const).map(topic => {
     const palace = chart.palaces.find(item => item.name === topic.palace);
     const rule = interpretationRules.find(({ pattern }) => pattern.kind === "main-star-palace" &&
@@ -40,6 +49,7 @@ export function freeLifeTopics(chart: TuViChart) {
     return {
       ...topic,
       body: rule?.summary ?? "",
+      interpretation: rule ? [rule.strengthText, rule.cautionText, rule.lifeAdviceText] : [],
       evidence: rule && palace && rule.pattern.kind === "main-star-palace"
         ? `${rule.pattern.star} ở cung ${palace.name} tại ${palace.branch}.`
         : "",
@@ -246,7 +256,7 @@ function blockForSignal(signal: FreeReadingSignalSection) {
     const rule = interpretationRules.find((item) => item.pattern.kind === "fate"
       && item.pattern.fate === "dai-van" && item.pattern.palace === signal.palace);
     if (rule) return {
-      loi_the: firstSentence(rule.summary),
+      loi_the: rule.summary,
       rao_can: `${rule.cautionText} Riêng một cung đại vận chưa đủ để kết luận tháng nào thuận lợi hoặc sẽ xảy ra việc gì trong năm.`,
       premium_hook: rule.teaserQuestion,
       self_check: "Trong những việc đang theo đuổi, việc nào bạn muốn dành thêm một năm để làm, việc nào bạn chỉ tiếp tục vì đã lỡ bỏ nhiều công sức?",
@@ -257,7 +267,7 @@ function blockForSignal(signal: FreeReadingSignalSection) {
     const rule = interpretationRules.find((item) => item.pattern.kind === "main-star-palace"
       && item.pattern.star === signal.signalLabel && item.pattern.palace === signal.palace);
     if (rule) return {
-      loi_the: firstSentence(rule.summary),
+      loi_the: rule.summary,
       rao_can: rule.cautionText.replace(/có thể dễ/gu, "có thể"),
       premium_hook: signal.key === "menh"
         ? FREE_READING_CONTENT_BLOCKS.cung_menh.chinh_tinh.default.premium_hook

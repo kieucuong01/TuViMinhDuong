@@ -258,7 +258,7 @@ describe("AI reading format", () => {
 
     expect(FREE_OVERVIEW_MIN_WORDS).toBe(700);
     expect(FREE_OVERVIEW_MAX_WORDS).toBe(1350);
-    expect(FREE_OVERVIEW_VERSION).toBe("free-reader-first-v11");
+    expect(FREE_OVERVIEW_VERSION).toBe("free-reader-first-v14");
     expect(result.model).toBe("deepseek/deepseek-v4-flash");
     expect(result).not.toHaveProperty("prompt");
     expect(isCompleteFreeOverview(result.content)).toBe(true);
@@ -266,7 +266,8 @@ describe("AI reading format", () => {
     expect(llmRouterMocks.generateWithLlmRouter).toHaveBeenCalledTimes(5);
     const prompts = llmRouterMocks.generateWithLlmRouter.mock.calls.map(([options]) => String((options as { prompt: string }).prompt));
     expect(prompts.every((prompt) => prompt.length < 7000)).toBe(true);
-    expect(prompts[0]).toContain("MỀM và HAY hơn một block");
+    expect(prompts[1]).toContain("Gọi người đọc là “bạn” và diễn đạt trực tiếp, không tự xưng");
+    expect(prompts[1]).toContain("Chỉ nêu tháng hoặc thời điểm khi bản nháp có dữ kiện tương ứng");
     expect(prompts[0]).toContain("BLOCK CẦN VIẾT: intro");
     expect(prompts[1]).toContain("BLOCK CẦN VIẾT: section_1");
     expect(prompts[0]).toContain("BẢN NHÁP HỢP LỆ ĐANG HIỂN THỊ NHANH");

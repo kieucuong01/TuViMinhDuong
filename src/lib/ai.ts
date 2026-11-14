@@ -10,7 +10,7 @@ export const FREE_OVERVIEW_MAX_WORDS = 1350;
 export const FREE_OVERVIEW_TEMPLATE_MIN_WORDS = FREE_OVERVIEW_MIN_WORDS;
 export const FREE_OVERVIEW_TEMPLATE_MAX_WORDS = 1350;
 export const PAID_READING_CHAPTER_MAX_TOKENS = 7000;
-export const FREE_OVERVIEW_VERSION = "free-reader-first-v11";
+export const FREE_OVERVIEW_VERSION = "free-reader-first-v14";
 export const PAID_READING_VERSION = "paid-personal-dossier-v6";
 export const PAID_FULL_WORD_TARGET = "5.000-7.000 từ";
 export const READING_PROVIDER_ORDER = ["deepseek"] as const;
@@ -885,12 +885,11 @@ export function isCompleteFreeOverviewBlock(key: FreeOverviewBlockKey, chart: Tu
 }
 
 function blockStyleBrief() {
-  const prose = "Trong phần miễn phí, viết đoạn văn xuôi liền mạch, không dùng danh sách, tiêu đề con hay nhãn Lợi thế/Rào cản. Nối tình huống với nhận định và một việc có thể thử bằng câu tự nhiên. Với công việc, giúp người đọc phân biệt chuyện hợp môi trường nào và chuyện được ghi nhận hoặc giao quyền ra sao.";
-  return `Nói trực tiếp với “bạn”, như đang giải thích một chuyện người đó đang gặp. Mở bằng một nhận định cụ thể từ bản nháp, rồi một tình huống đời thường để họ kiểm tra: nhận thêm việc vì ngại từ chối, sửa việc vì yêu cầu không rõ, hay phân vân mãi trước quyết định. Chỉ chọn tình huống hợp với dữ kiện; không mặc định ai cũng gặp những chuyện này.
+  return `Gọi người đọc là “bạn” và diễn đạt trực tiếp, không tự xưng hay dùng danh xưng “thầy”, “con”. Dùng giọng điềm đạm và nói thẳng vào chuyện chính ngay câu đầu: bạn là người thế nào, thường phản ứng ra sao hoặc có xu hướng gặp chuyện gì trong lĩnh vực đang luận. Sau đó nói hệ quả dễ thấy nếu xu hướng đó lặp lại. Chọn một tình huống cụ thể có căn cứ, tránh viết thành bài tập tự phát triển.
 Không khen xã giao, không dùng “năng lượng”, “bản đồ độc bản”, “khai mở”, “chất liệu”, “giữ nhịp”, “tỏa sáng”, “bản lề”, “hố đen tài chính”. Không viết kiểu “bạn mạnh mẽ nhưng đôi khi yếu lòng”. Không bịa trải nghiệm, nghề, thu nhập, tình trạng hôn nhân hoặc sự kiện quá khứ của bạn. Không dùng nỗi sợ hay giấu lời khuyên hữu ích để ép mua.
-Mỗi đoạn 1-3 câu. Giải thích thuật ngữ ngay khi dùng. Giữ một đoạn bắt đầu bằng “Căn cứ từ lá số:” để người đọc có thể mở xem, một đoạn “Để tự đối chiếu:” chứa đúng một câu hỏi, và một việc nhỏ có thể thử ngay. Chỉ diễn giải sao/cung/trạng thái đã được cung cấp. Đại vận là bối cảnh mười năm, không tự suy ra sự kiện hay tháng tốt xấu riêng của năm. Nội dung chưa đủ căn cứ thì nói rõ giới hạn.
-Kết thúc bằng câu hỏi còn cần nối thêm các cung, không lặp khẩu hiệu bán hàng. Offer thật gồm: Bản FULL 9 chương, lộ trình 12 tháng, kế hoạch 30/90 ngày, 3 câu hỏi với Cố vấn AI, mua một lần và đọc lại.
-${prose}`;
+Viết văn xuôi, mỗi đoạn 1-3 câu. Với công việc, nói rõ vai trò hợp và chuyện dễ xảy ra khi được giao quyền hoặc khi quyền hạn mơ hồ. Với tiền bạc, nói nguồn thu dễ phát triển và tình huống dễ phát sinh chi. Với vận năm, nói chuyển biến có căn cứ từ dữ kiện của năm, dùng “dễ”, “có thể” hoặc nêu điều kiện xảy ra. Đại vận chỉ là bối cảnh mười năm. Chỉ nêu tháng hoặc thời điểm khi bản nháp có dữ kiện tương ứng. Tránh khẳng định chắc chắn biến cố.
+Mỗi đoạn cần thêm một ý: nhận định, chuyện dễ gặp hoặc hệ quả. Chẳng hạn, thay vì nói “bạn có tố chất lãnh đạo”, hãy nói “khi việc chung bị kẹt, bạn dễ là người chia lại phần việc. Nếu ai cũng chờ bạn chốt, cuối cùng bạn có thể thành người phải theo cả những việc mình đã giao”. Chỉ dùng ví dụ này nếu dữ kiện phù hợp. Bỏ câu nào có thể đem nguyên sang hầu hết lá số mà vẫn đúng, và đừng mở mọi đoạn bằng “điều đáng chú ý” hay “lá số cho thấy”.
+Giữ riêng đoạn “Căn cứ từ lá số:” và đoạn “Để tự đối chiếu:” chứa đúng một câu hỏi. Chỉ dùng sao, cung và trạng thái đã được cung cấp. Giữ offer thật gồm Bản FULL 9 chương, lộ trình 12 tháng, kế hoạch 30/90 ngày, 3 câu hỏi với Cố vấn AI, mua một lần và đọc lại.`;
 }
 
 function buildFreeOverviewBlockPrompt(chart: TuViChart, key: FreeOverviewBlockKey, draftBlock: string) {
@@ -901,7 +900,7 @@ function buildFreeOverviewBlockPrompt(chart: TuViChart, key: FreeOverviewBlockKe
     ? "Chỉ viết phần mở đầu. Không viết heading cấp 2, không viết premium hook. Giữ đúng tiêu đề H1 và các dòng hồ sơ nếu có trong bản nháp."
     : "Chỉ viết đúng một mục theo heading đã cho. Giữ đúng 1 dòng “🔒 Nâng cấp Premium để xem:” và ít nhất 2 bullet ngay sau đó. Không viết sang mục khác, không viết CTA cuối.";
 
-  return `Bạn là biên tập viên tử vi cho Lá Số Tinh Hoa. Nhiệm vụ của bạn là làm MỀM và HAY hơn một block luận giải miễn phí đã có sẵn, không dựng lại toàn bài.
+  return `Hãy viết lời luận tử vi trực tiếp cho người đọc Lá Số Tinh Hoa dựa trên mục và dữ kiện được giao.
 
 ${blockStyleBrief()}
 
