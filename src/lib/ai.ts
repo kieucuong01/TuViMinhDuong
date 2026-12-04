@@ -12,7 +12,7 @@ export const FREE_OVERVIEW_TEMPLATE_MIN_WORDS = FREE_OVERVIEW_MIN_WORDS;
 export const FREE_OVERVIEW_TEMPLATE_MAX_WORDS = 1350;
 export const PAID_READING_CHAPTER_MAX_TOKENS = 7000;
 export const FREE_OVERVIEW_VERSION = "free-reader-first-v14";
-export const PAID_READING_VERSION = "paid-reader-prose-v8";
+export const PAID_READING_VERSION = "paid-reader-prose-v9";
 export const PAID_FULL_WORD_TARGET = "5.000-7.000 từ";
 export const READING_PROVIDER_ORDER = ["deepseek"] as const;
 export const FREE_OVERVIEW_BLOCK_KEYS = ["intro", "section_1", "section_2", "section_3", "section_4"] as const;
@@ -88,7 +88,10 @@ export function isCompletePaidChapter(content: string, chapter: PaidReadingChapt
   const isFocused = chapter.key === "focused-reading";
   const hasRequiredSections = isFocused
     ? chapter.requiredSections.every((section, index) => sections[index]?.[1].trim() === section && sections[index][2].trim())
-    : chapter.requiredSections.every((section) => sections.some(([, heading, body]) => heading.trim() === section && body.trim()));
+    : chapter.requiredSections.every((section) => {
+      const matches = sections.filter(([, heading]) => heading.trim() === section);
+      return matches.length === 1 && matches[0][2].trim().length > 0;
+    }) && (chapter.key === "action-plan" || sections.at(-1)?.[1].trim() === "Căn cứ từ lá số");
   const prose = trimmed.split(/^## Căn cứ từ lá số[ \t]*$/mu, 1)[0]
     .replace(/^(?:#{1,6} |[ \t]*(?:[-*+] |\d+[.)] )).*$/gmu, "");
   const proseParagraphs = prose.split(/\r?\n(?:[ \t]*\r?\n)+/u).filter((paragraph) => countWords(paragraph) >= 25);
@@ -100,7 +103,7 @@ export function isCompletePaidChapter(content: string, chapter: PaidReadingChapt
     : !sections.some(([, title]) => /^(?:Điều đáng chú ý|Trong đời sống|Tự đối chiếu|Mỏ neo|Luận giải chi tiết)$/u.test(title.trim()));
   const hasYearlyMonths =
     chapter.key !== "yearly-months" ||
-    Array.from(trimmed.matchAll(/^### Tháng (\d+):[^\r\n]*\r?\n([\s\S]*?)(?=^#{1,3} |(?![\s\S]))/gmu))
+    Array.from(trimmed.matchAll(/^#{2,3} Tháng (\d{1,2})(?:[ \t]*[:–—-][^\r\n]*)?[ \t]*\r?\n([\s\S]*?)(?=^#{1,3} |(?![\s\S]))/gmu))
       .filter((month) => month[2].trim()).map((month) => Number(month[1]))
       .join(",") === "1,2,3,4,5,6,7,8,9,10,11,12";
 
@@ -389,7 +392,7 @@ export async function generateReadingWithProgress(
     let generated: Awaited<ReturnType<typeof generatePaidChapter>> = null;
     let chapterError: string | null = null;
     try {
-      generated = await generatePaidChapter(prompt, maxTokens);
+      generated = await generatePaidChapter(prompt, maxTokens, type);
     } catch (error) {
       chapterError = error instanceof Error ? error.message : String(error);
     }
@@ -398,7 +401,7 @@ export async function generateReadingWithProgress(
 
     if (!hasCompleteContent) {
       try {
-        const retry = await generatePaidChapter(prompt, maxTokens);
+        const retry = await generatePaidChapter(prompt, maxTokens, type);
         const retryContent = retry?.content?.trim() || "";
         if (retryContent) {
           generated = retry;
@@ -1052,7 +1055,7 @@ export function paidReadingChapters(chart: TuViChart, type: ReadingKey): PaidRea
       key: "yearly-months",
       title: `Chương 8: Vận hạn năm ${year} và gợi ý theo từng tháng`,
       requiredSections: ["Căn cứ từ lá số"],
-      instruction: `Đọc năm ${year} dựa trên sao lưu niên và bối cảnh đại vận. Sau nhận định cả năm, trình bày đủ 12 mục ### Tháng X với một việc nên kiểm tra và một việc có thể làm. Các mục là lịch gợi ý tự xem lại kế hoạch, không tự gán sao hay dự báo biến cố cho từng tháng khi dữ kiện không có nguyệt vận tương ứng.`,
+      instruction: `Đọc năm ${year} dựa trên sao lưu niên và bối cảnh đại vận. Sau nhận định cả năm, trình bày đủ 12 mục từ ### Tháng 1 đến ### Tháng 12 với một việc nên kiểm tra và một việc có thể làm. Dùng một đoạn ngắn riêng cho mỗi tháng. Các mục là lịch gợi ý tự xem lại kế hoạch, không tự gán sao hay dự báo biến cố cho từng tháng khi dữ kiện không có nguyệt vận tương ứng.`,
       targetWords: "900-1300 từ",
     },
     {
@@ -1145,8 +1148,8 @@ export function paidReadingChapterPrompt(
 - Đặt tiêu đề phụ riêng khi đổi chủ đề thật sự. Bỏ các nhãn dùng chung như "Điều đáng chú ý", "Trong đời sống", "Tự đối chiếu". Câu hỏi và gợi ý chỉ xuất hiện ở chỗ chúng giúp người đọc hiểu tiếp câu chuyện.
 - Ví dụ về cách triển khai, chỉ dùng làm mẫu giọng: “Hai người có thể cùng nghĩ mình đang san sẻ việc nhà mà vẫn thấy phần mình nặng hơn. Người đi đón con nhìn thấy một chuyến đi mất cả giờ, còn người ở nhà nhớ thêm việc nhắn cô, soạn đồ và dời cuộc hẹn. Nếu chỉ bàn ai đón hôm nay thì việc sắp xếp vẫn dồn về một phía.” Chọn chuyện khác nếu các dữ kiện không nói về tình huống đó.
 ${chapter.key === "action-plan"
-    ? "- Dùng hai mốc thời gian làm tiêu đề phụ. Viết phần dưới mỗi mốc bằng đoạn văn, có việc thử và tiêu chí để biết việc đó giúp được gì."
-    : "- Cuối chương đặt mục Căn cứ từ lá số. Tóm lược 2-4 dữ kiện thật đã giải thích trong bài. Văn chính phải tự dễ hiểu khi người đọc chưa mở phần căn cứ."}`;
+    ? '- Dùng hai tiêu đề phụ "## 30 ngày đầu" và "## Từ ngày 31 đến ngày 90" theo thứ tự này. Viết phần dưới mỗi mốc bằng đoạn văn, có việc thử và tiêu chí để biết việc đó giúp được gì.'
+    : '- Cuối chương đặt mục "## Căn cứ từ lá số" đúng một lần, sau khi kết thúc toàn bộ phần diễn giải và mọi mục theo tháng. Tóm lược 2-4 dữ kiện thật đã giải thích trong bài. Văn chính phải tự dễ hiểu khi người đọc chưa mở phần căn cứ.'}`;
   const formatRules = isFullReport
     ? fullFormatRules
     : `- Ở phần dữ kiện: chỉ ghi 3-5 bằng chứng tử vi mạnh nhất, có thể nêu trạng thái sao (M/V/Đ/B/H), nhưng không liệt kê giàn giáo dữ liệu dài. Mỗi bằng chứng phải có một câu diễn giải đời sống đi kèm.
@@ -1198,9 +1201,7 @@ Yêu cầu bắt buộc:
 - BẮT BUỘC độ dài riêng phần này: ${chapter.targetWords}; không trả lời ngắn hơn mốc dưới của phạm vi này.
 - Xưng hô tự nhiên: dùng "${isFullReport ? "bạn" : summary.viewerAddress}" khi cần gọi trực tiếp người xem.
 - Bắt đầu bằng đúng dòng Markdown: ${startLine}
-- ${isFullReport ? "Các tiêu đề phụ bắt buộc, ngoài ra chỉ thêm mục phục vụ nội dung của chương:" : "Phải có đúng các heading dưới đây, đúng thứ tự:"}
-${sectionLines}
-${formatRules}
+${isFullReport ? "" : `- Phải có đúng các heading dưới đây, đúng thứ tự:\n${sectionLines}\n`}${formatRules}
 - Không dùng từ ngữ quá kỹ thuật hoặc quá mê tín. Viết như một chuyên gia đang tư vấn bình tĩnh cho người trưởng thành.
 
 Trọng tâm nội dung:
@@ -1312,12 +1313,14 @@ ${narrative}
 ${yearOnly ? `- Đại vận tại năm ${chart.input.viewYear}: ${compactDecadeContext(chart).current}. Đây là bối cảnh nhiều năm.\n` : ""}${chapter.key === "menh-than" ? `- Thân cư tại cung ${palaceByName(chart, "Thân")?.name || "chưa xác định"}.\n` : ""}${Array.from(new Set(notes.map(({ evidence }) => `- ${evidence}`))).join("\n")}`;
 }
 
-async function generatePaidChapter(prompt: string, maxTokens: number) {
+async function generatePaidChapter(prompt: string, maxTokens: number, type: ReadingKey) {
   const routed = await generateWithLlmRouter({
     prompt,
     maxTokens,
     temperature: 0.48,
     providerOrder: [...READING_PROVIDER_ORDER],
+    // DeepSeek's default reasoning shares this chapter's output budget with the visible prose.
+    thinking: type === "FULL" ? "disabled" : undefined,
   });
   if (routed) return { content: routed.text, model: routed.model };
   return null;

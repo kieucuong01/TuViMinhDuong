@@ -173,6 +173,7 @@ describe("AI reading format", () => {
 
     expect(maxActive).toBeLessThanOrEqual(3);
     expect(llmRouterMocks.generateWithLlmRouter).toHaveBeenCalledTimes(10);
+    expect(llmRouterMocks.generateWithLlmRouter.mock.calls.every(([options]) => options.thinking === "disabled")).toBe(true);
     expect(result.content).toContain(`generated-${chapters[0].key}`);
     expect(result.content).toContain(`# ${failedChapter.title}`);
     expect(result.content).not.toContain(`generated-${failedChapter.key}`);
@@ -474,7 +475,7 @@ describe("AI reading format", () => {
 
     expect(prompt).not.toContain("Trung tâm dữ liệu lá số");
     expect(prompt).toContain("viết đoạn văn đi thẳng vào chuyện của bạn");
-    expect(prompt).toContain("Cuối chương đặt mục Căn cứ từ lá số");
+    expect(prompt).toContain('Cuối chương đặt mục "## Căn cứ từ lá số" đúng một lần');
     expect(prompt).toContain("Mỗi chương trả lời một câu hỏi riêng");
     expect(prompt).toContain("2-4");
     expect(prompt).toContain("tình huống cụ thể");
@@ -515,6 +516,9 @@ describe("AI reading format", () => {
     const chapter = paidReadingChapters(sampleChart(), "FULL").find(({ key }) => key === "yearly-months")!;
     const complete = completeGeneratedChapter(chapter, "annual");
     expect(isCompletePaidChapter(complete, chapter)).toBe(true);
+    expect(isCompletePaidChapter(complete.replace(/^### Tháng (\d+): .+$/gmu, "### Tháng $1"), chapter)).toBe(true);
+    expect(isCompletePaidChapter(complete.replaceAll("### Tháng ", "## Tháng "), chapter)).toBe(true);
+    expect(isCompletePaidChapter(complete.replace("## Căn cứ từ lá số", "## Căn cứ từ lá số\nDữ kiện.\n\n## Căn cứ từ lá số"), chapter)).toBe(false);
     expect(isCompletePaidChapter(`# Mục thừa\n${complete}`, chapter)).toBe(false);
     expect(isCompletePaidChapter(complete.replace("### Tháng 2: Ưu tiên việc rõ ràng.\n\nKiểm tra trước khi quyết định.", "### Tháng 2: Ưu tiên việc rõ ràng."), chapter)).toBe(false);
   });
@@ -546,7 +550,7 @@ describe("AI reading format", () => {
 
     expect(twelvePalacesPrompt).toContain("Luận đủ 12 cung");
     expect(twelvePalacesPrompt).toContain("Mỗi cung cần có ý riêng trong mạch đó");
-    expect(yearlyPrompt).toContain("### Tháng X");
+    expect(yearlyPrompt).toContain("### Tháng 1 đến ### Tháng 12");
     expect(yearlyPrompt).toContain("một việc nên kiểm tra và một việc có thể làm");
   });
 
@@ -777,7 +781,7 @@ ${filler}
     expect(new Set(monthBodies).size).toBe(12);
     expect(content).not.toContain("**Điều cần kiểm tra:");
     expect(content).not.toContain("**Việc có thể làm:");
-    expect(prompt).toContain("paid-reader-prose-v8");
+    expect(prompt).toContain("paid-reader-prose-v9");
   });
 
   it("upgrades a stored report's old fallback chapter without changing authored chapters", () => {
