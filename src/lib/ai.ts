@@ -12,7 +12,7 @@ export const FREE_OVERVIEW_TEMPLATE_MIN_WORDS = FREE_OVERVIEW_MIN_WORDS;
 export const FREE_OVERVIEW_TEMPLATE_MAX_WORDS = 1350;
 export const PAID_READING_CHAPTER_MAX_TOKENS = 7000;
 export const FREE_OVERVIEW_VERSION = "free-reader-first-v14";
-export const PAID_READING_VERSION = "paid-reader-first-v7";
+export const PAID_READING_VERSION = "paid-reader-prose-v8";
 export const PAID_FULL_WORD_TARGET = "5.000-7.000 từ";
 export const READING_PROVIDER_ORDER = ["deepseek"] as const;
 export const FREE_OVERVIEW_BLOCK_KEYS = ["intro", "section_1", "section_2", "section_3", "section_4"] as const;
@@ -72,7 +72,8 @@ export async function runReadingChapterTasks<TInput, TOutput>(
 
 function paidChapterMinimumWords(chapter: PaidReadingChapter) {
   const lowerTarget = Number(chapter.targetWords.replace(/\./g, "").match(/\d+/)?.[0] || 650);
-  return Math.min(650, Math.max(360, Math.floor(lowerTarget * 0.55)));
+  if (chapter.key === "focused-reading") return Math.min(650, Math.max(360, Math.floor(lowerTarget * 0.55)));
+  return Math.floor(lowerTarget * 0.8);
 }
 
 export function isCompletePaidChapter(content: string, chapter: PaidReadingChapter) {
@@ -84,19 +85,26 @@ export function isCompletePaidChapter(content: string, chapter: PaidReadingChapt
     ? /^#\s+\S/u.test(firstLine)
     : firstLine === `# ${chapter.title}` && trimmed.match(/^# /gmu)?.length === 1;
   const sections = Array.from(trimmed.matchAll(/^## (.+)\r?\n([\s\S]*?)(?=^#{1,2} |(?![\s\S]))/gmu));
-  const hasRequiredSections = chapter.requiredSections.every((section, index) =>
-    sections[index]?.[1].trim() === section && sections[index][2].trim().length > 0,
-  );
-  const hasEnoughWords = countWords(trimmed) >= paidChapterMinimumWords(chapter);
-  const actionBulletCount = (trimmed.match(/^\s*[-*]\s+\S/gm) || []).length;
-  const hasEnoughActionBullets = chapter.key === "action-plan" ? actionBulletCount >= 5 : chapter.key === "focused-reading" ? actionBulletCount >= 3 : true;
+  const isFocused = chapter.key === "focused-reading";
+  const hasRequiredSections = isFocused
+    ? chapter.requiredSections.every((section, index) => sections[index]?.[1].trim() === section && sections[index][2].trim())
+    : chapter.requiredSections.every((section) => sections.some(([, heading, body]) => heading.trim() === section && body.trim()));
+  const prose = trimmed.split(/^## Căn cứ từ lá số[ \t]*$/mu, 1)[0]
+    .replace(/^(?:#{1,6} |[ \t]*(?:[-*+] |\d+[.)] )).*$/gmu, "");
+  const proseParagraphs = prose.split(/\r?\n(?:[ \t]*\r?\n)+/u).filter((paragraph) => countWords(paragraph) >= 25);
+  const hasEnoughWords = isFocused
+    ? countWords(trimmed) >= paidChapterMinimumWords(chapter)
+    : countVisibleMarkdownWords(prose) >= paidChapterMinimumWords(chapter) && proseParagraphs.length >= 4;
+  const hasExpectedStyle = isFocused
+    ? (trimmed.match(/^\s*[-*]\s+\S/gm) || []).length >= 3
+    : !sections.some(([, title]) => /^(?:Điều đáng chú ý|Trong đời sống|Tự đối chiếu|Mỏ neo|Luận giải chi tiết)$/u.test(title.trim()));
   const hasYearlyMonths =
     chapter.key !== "yearly-months" ||
     Array.from(trimmed.matchAll(/^### Tháng (\d+):[^\r\n]*\r?\n([\s\S]*?)(?=^#{1,3} |(?![\s\S]))/gmu))
       .filter((month) => month[2].trim()).map((month) => Number(month[1]))
       .join(",") === "1,2,3,4,5,6,7,8,9,10,11,12";
 
-  return hasStartLine && hasRequiredSections && hasEnoughWords && hasEnoughActionBullets && hasYearlyMonths;
+  return hasStartLine && hasRequiredSections && hasEnoughWords && hasExpectedStyle && hasYearlyMonths;
 }
 
 export function isCompleteFreeOverview(content: string) {
@@ -314,8 +322,10 @@ export function buildPaidActionPlanContext(chapterContents: string[]) {
   const entries = chapterContents.map((content) => {
     const title = content.match(/^# (.+)$/m)?.[1]?.trim() || "Chương luận giải";
     const anchor = content.match(/^## (?:Mỏ neo|Điều đáng chú ý)\s*\n([\s\S]*?)(?=^## |(?![\s\S]))/m)?.[1]?.trim() || "";
-    const boldConclusions = Array.from(content.matchAll(/\*\*([^*]+)\*\*/g), (match) => match[1].trim());
-    const points = Array.from(new Set([anchor, ...boldConclusions].filter(Boolean)));
+    const body = content.split(/^## Căn cứ từ lá số[ \t]*$/mu, 1)[0];
+    const prose = body.replace(/^#{1,6} .*$/gmu, "").trim().split(/\r?\n\s*\r?\n/u);
+    const boldConclusions = Array.from(body.matchAll(/\*\*([^*]+)\*\*/g), (match) => match[1].trim());
+    const points = Array.from(new Set([anchor || prose[0]?.slice(0, 500), ...boldConclusions.slice(0, 3)].filter(Boolean)));
     return `### ${title}\n${points.map((point) => `- ${point}`).join("\n")}`;
   });
   return entries.join("\n\n").slice(0, 12_000);
@@ -585,9 +595,9 @@ const MONTH_READING_SLOWDOWNS = [
   "chậm lại với khoản chi lớn, khoản vay, lời hứa góp vốn hoặc quyết định mua sắm theo cảm xúc",
   "tránh trả lời vội trong hợp tác và gia đình; điều cần chậm là lời nói dễ làm người khác hiểu sai",
   "đừng xử lý chuyện nhà cửa, hồ sơ, giấy tờ hoặc việc nền tảng bằng tâm thế đối phó; thiếu một giấy nhỏ cũng dễ kéo dài",
-  "giảm nhận thêm việc nếu sức bền chưa theo kịp; áp lực vai trò dễ làm tháng này bị quá tải",
+  "giảm nhận thêm việc nếu lịch hiện tại đã kín hoặc bạn thường phải làm bù",
   "đi lại, gặp gỡ, ký hẹn hoặc mở rộng quan hệ cần có lịch rõ; tránh cả nể rồi nhận quá tay",
-  "hãy chậm với tranh luận, thức khuya và quyết định khi cơ thể đã mệt; tháng này cần giữ nhịp thần kinh",
+  "để lại những cuộc trao đổi khó vào lúc bạn có đủ thời gian và sự tập trung",
   "đừng để ý muốn sinh lời nhanh làm lỏng kỷ luật tiền; khoản nhỏ vẫn cần nguyên tắc rõ",
   "tránh phát ngôn khi chưa kiểm chứng; hiểu nhầm nhỏ có thể làm mất thời gian sửa lại",
   "chậm lại với trách nhiệm gia đình hoặc việc hậu trường không thuộc phần mình; cần ranh giới rõ",
@@ -602,8 +612,8 @@ const MONTH_READING_LEVERAGES = [
   "dọn một hồ sơ, một góc nhà hoặc một quy trình cũ để tạo cảm giác đứng vững hơn",
   "ưu tiên việc có tác động lớn nhất tới vị trí công việc, nhưng chia nhỏ để không tiêu hao sức khỏe",
   "gặp đúng người, đi đúng việc, ghi lại kết quả sau mỗi cuộc hẹn để biết quan hệ nào đáng đầu tư tiếp",
-  "thiết lập lại giờ ngủ, nhịp nghỉ và một thói quen phục hồi; sức bền là lợi thế chính của tháng",
-  "tận dụng cơ hội tích lũy đều, học thêm về tiền hoặc thử khoản đầu tư nhỏ trong giới hạn đã đặt",
+  "đặt giờ dừng việc và theo dõi xem mình có nghỉ đúng giờ trong vài ngày liên tiếp",
+  "xem lại khoản đang để dành và điều kiện cần hiểu trước khi bỏ tiền vào một việc mới",
   "viết lại thông điệp, học một kỹ năng giao tiếp hoặc làm rõ điều từng bị hiểu sai",
   "giải quyết một việc gia đình/hậu trường còn treo, nhưng đặt giới hạn thời gian và trách nhiệm",
   "tổng kết điều đã làm được, xin phản hồi từ người quan trọng và chọn một điểm tăng tốc có kiểm chứng",
@@ -643,7 +653,7 @@ function paidPalaceNotes(chart: TuViChart, name: string, yearOnly: boolean) {
   const evidence = yearOnly
     ? `Cung ${palace.name}${stars.length ? ` có sao của năm ${stars.slice(0, 3).join(", ")}` : " chưa có sao của năm để nêu nhận định riêng"}.`
     : `Cung ${palace.name} ở ${palace.branch}${stars.length ? ` có ${stars.join(", ")}` : " không có sao chính tại cung"}.${supportingStars.length ? ` Dùng thêm ${supportingStars.join(", ")} để đọc phần này.` : ""}`;
-  return { name, palace: palace.name, rule, evidence };
+  return { palace: palace.name, rule, evidence };
 }
 
 function getFocusData(chart: TuViChart, type: ReadingKey, scopeKey: string) {
@@ -992,64 +1002,64 @@ export function paidReadingChapters(chart: TuViChart, type: ReadingKey): PaidRea
     {
       key: "overview",
       title: "Chương 1: Tổng quan lá số",
-      requiredSections: ["Điều đáng chú ý", "Trong đời sống", "Tự đối chiếu", "Căn cứ từ lá số"],
-      instruction: "Chọn hai hoặc ba nét có căn cứ rõ nhất về cách bạn quyết định, làm việc hoặc giữ tiền. Nêu chỗ các mặt này hỗ trợ nhau và chỗ chúng có thể kéo bạn theo hai hướng khác nhau.",
+      requiredSections: ["Căn cứ từ lá số"],
+      instruction: "Tìm một nét chung nối cách bạn quyết định, làm việc và dùng nguồn lực. Mở bằng lúc người đọc dễ nhận ra nét ấy ở mình. Đào sâu chỗ các mặt hỗ trợ nhau và chỗ chúng có thể kéo theo hai hướng khác nhau.",
       targetWords: "550-800 từ",
     },
     {
       key: "menh-than",
       title: "Chương 2: Mệnh, Thân và khí chất cốt lõi",
-      requiredSections: ["Điều đáng chú ý", "Trong đời sống", "Tự đối chiếu", "Căn cứ từ lá số"],
-      instruction: "Phân tích Mệnh/Thân, chính tinh, phụ tinh, trạng thái Miếu/Vượng/Đắc/Bình/Hãm và dịch các tín hiệu này thành khí chất, cách ra quyết định, xu hướng trưởng thành trong đời sống.",
+      requiredSections: ["Căn cứ từ lá số"],
+      instruction: "Đọc Mệnh và Thân cùng nhau để hiểu cách bạn phản ứng khi tự chọn và khi phải chịu trách nhiệm. Lấy một lựa chọn hoặc một cuộc bất đồng cụ thể để giải thích hai cung có thể biểu hiện khác nhau ra sao khi hoàn cảnh đổi.",
       targetWords: "650-950 từ",
     },
     {
       key: "twelve-palaces",
       title: "Chương 3: 12 cung trọng yếu",
-      requiredSections: ["Điều đáng chú ý", "Trong đời sống", "Tự đối chiếu", "Căn cứ từ lá số"],
-      instruction: "Luận đủ 12 cung nhưng không đi tuyến tính như từ điển. BẮT BUỘC nhóm thành các tiêu đề cấp 3: ### Bản thân và sức khỏe (Mệnh, Thân, Phúc Đức, Tật Ách); ### Công việc, tiền bạc và chỗ ở (Quan Lộc, Tài Bạch, Điền Trạch, Thiên Di); ### Gia đình và người cùng làm (Phu Thê, Tử Tức, Phụ Mẫu, Nô Bộc, Huynh Đệ). Mỗi cung cần có ý riêng và nói rõ nó liên quan thế nào đến các cung trong nhóm.",
+      requiredSections: ["Căn cứ từ lá số"],
+      instruction: "Luận đủ 12 cung theo những chuyện liên quan với nhau. Ví dụ, chuyện việc làm, đi ra ngoài và chỗ ở có thể nằm trong cùng một quyết định. Mỗi cung cần có ý riêng trong mạch đó. Dùng vài tiêu đề đời thường nếu giúp định hướng chương dài. Cung vô chính diệu cần đọc ở thế liên quan, không tự suy ra thiếu hụt.",
       targetWords: "850-1200 từ",
     },
     {
       key: "career",
       title: "Chương 4: Công việc và định hướng sự nghiệp",
-      requiredSections: ["Điều đáng chú ý", "Trong đời sống", "Tự đối chiếu", "Căn cứ từ lá số"],
-      instruction: "Luận về khuynh hướng nghề nghiệp, cách làm việc, môi trường phù hợp, cơ hội tiến lên, cách giảm áp lực và điểm cần tránh trong năm xem.",
+      requiredSections: ["Căn cứ từ lá số"],
+      instruction: "Giúp bạn phân biệt hai môi trường hoặc hai loại vai trò có vẻ giống nhau nhưng cho kết quả khác. Giải thích việc gì bạn làm tốt, quyền hạn nào cần đi cùng trách nhiệm và dấu hiệu nhìn ra trước khi nhận việc. Chỉ đưa giai đoạn năm xem vào khi nó giúp hiểu một lựa chọn nghề.",
       targetWords: "600-900 từ",
     },
     {
       key: "money",
       title: "Chương 5: Tài chính và cách quản trị tiền bạc",
-      requiredSections: ["Điều đáng chú ý", "Trong đời sống", "Tự đối chiếu", "Căn cứ từ lá số"],
-      instruction: "Luận về tiền bạc, thói quen tích lũy, rủi ro chi tiêu/đầu tư, cách kiểm soát nợ và cách quyết định tài chính thận trọng.",
+      requiredSections: ["Căn cứ từ lá số"],
+      instruction: "Nối cách bạn tạo thu nhập với cách bạn giữ hoặc dùng tiền. Chọn một quyết định như định giá, ứng tiền, góp vốn hoặc nhận thêm việc để chỉ ra yếu tố có thể làm kết quả đổi hướng. Chỉ chọn chuyện phù hợp dữ kiện và không đoán tài sản, thu nhập hay nợ hiện tại.",
       targetWords: "550-850 từ",
     },
     {
       key: "relationship",
       title: "Chương 6: Tình cảm, hôn nhân, gia đình",
-      requiredSections: ["Điều đáng chú ý", "Trong đời sống", "Tự đối chiếu", "Căn cứ từ lá số"],
-      instruction: "Luận về quan hệ gia đình, hôn nhân, cách giao tiếp, cảm xúc, trách nhiệm và cách giữ hòa khí. Không phán cứng chuyện ly hợp hay mất mát.",
+      requiredSections: ["Căn cứ từ lá số"],
+      instruction: "Đi sâu vào cách bạn thể hiện quan tâm, mong được đáp lại và phản ứng khi người kia hiểu khác ý. Dùng một cảnh cụ thể để viết cho thấy chuyện nhỏ có thể đi xa thế nào và câu nào có thể đổi hướng cuộc nói chuyện. Không giả định đã kết hôn, có con hay từng chia tay.",
       targetWords: "450-700 từ",
     },
     {
       key: "health",
       title: "Chương 7: Sức khỏe, tinh thần, nhịp sống",
-      requiredSections: ["Điều đáng chú ý", "Trong đời sống", "Tự đối chiếu", "Căn cứ từ lá số"],
-      instruction: "Luận về nhịp nghỉ ngơi, sức khỏe tinh thần, dấu hiệu quá tải, thói quen nên điều chỉnh. Ghi rõ không thay thế tư vấn y tế chuyên môn.",
+      requiredSections: ["Căn cứ từ lá số"],
+      instruction: "Viết về cách một ngày căng có thể kéo dài sang buổi tối, thói quen nào dễ làm bạn chậm nghỉ và dấu hiệu đời thường cho biết cần điều chỉnh. Giải thích một thay đổi nhỏ trong hoàn cảnh cụ thể. Lá số chỉ gợi ý tự quan sát sinh hoạt. Không suy bệnh, cơ quan, tai nạn hoặc đưa lời điều trị.",
       targetWords: "400-650 từ",
     },
     {
       key: "yearly-months",
       title: `Chương 8: Vận hạn năm ${year} và gợi ý theo từng tháng`,
-      requiredSections: ["Điều đáng chú ý", "Trong đời sống", "Tự đối chiếu", "Căn cứ từ lá số"],
+      requiredSections: ["Căn cứ từ lá số"],
       instruction: `Đọc năm ${year} dựa trên sao lưu niên và bối cảnh đại vận. Sau nhận định cả năm, trình bày đủ 12 mục ### Tháng X với một việc nên kiểm tra và một việc có thể làm. Các mục là lịch gợi ý tự xem lại kế hoạch, không tự gán sao hay dự báo biến cố cho từng tháng khi dữ kiện không có nguyệt vận tương ứng.`,
       targetWords: "900-1300 từ",
     },
     {
       key: "action-plan",
       title: "Chương 9: Kế hoạch hành động cá nhân",
-      requiredSections: ["Việc cần ưu tiên ngay", "Kế hoạch 30 ngày", "Kế hoạch 90 ngày", "Điều cần tránh", "Mốc tự đánh giá lại"],
-      instruction: "Tổng hợp các kết luận của tám chương trước thành kế hoạch cụ thể. Không luận giải lại, không lặp ý; mỗi hành động bắt đầu bằng động từ và có mốc thực hiện hoặc tiêu chí tự kiểm tra.",
+      requiredSections: ["30 ngày đầu", "Từ ngày 31 đến ngày 90"],
+      instruction: "Rút ra một đến hai ưu tiên từ những chương trước. Viết thành đoạn về bước thử đầu tiên, điều quan sát được sau một tháng và cách quyết định tiếp tục, đổi cách hoặc dừng khi đủ ba tháng. Cho thấy hai mốc liên quan với nhau.",
       targetWords: "450-700 từ",
     },
   ];
@@ -1131,14 +1141,12 @@ export function paidReadingChapterPrompt(
   const actionContextBlock = chapter.key === "action-plan" && actionContext
     ? `\n\nKết luận đã chắt lọc từ tám chương trước, chỉ dùng để lập kế hoạch và không chép lại nguyên văn:\n${actionContext}`
     : "";
-  const fullFormatRules = chapter.key === "action-plan"
-    ? `- Không tạo section dữ kiện và không nhắc lại bảng sao như một log kỹ thuật.
-- Đây là chương hành động duy nhất; tổng hợp và ưu tiên, không luận giải lại.
-- Trong cả năm phần, dùng bullet bắt đầu bằng động từ mạnh như "Thiết lập", "Giảm", "Từ chối", "Kiểm tra", "Ưu tiên", "Thanh lý"; mỗi bullet có mốc thời gian hoặc tiêu chí kiểm tra.`
-    : `- Điều đáng chú ý: mở bằng một nhận định riêng về bạn, tối đa hai câu, không chấm điểm.
-- Trong đời sống: tách đoạn theo từng ý, cho thấy nhận định có thể hiện ra thế nào và điều gì làm kết quả khác đi.
-- Tự đối chiếu: một câu hỏi giúp bạn nhìn lại chuyện thật, kèm một gợi ý nhỏ liên quan trực tiếp.
-- Căn cứ từ lá số: nêu 2-4 dữ kiện đã dùng và chúng giải thích ý nào; không chép cả bảng sao. Không bỏ phần này.`;
+  const fullFormatRules = `- Ngay dưới tiêu đề chương, viết đoạn văn đi thẳng vào chuyện của bạn. Dùng phần lớn dung lượng để phát triển ý thành các đoạn văn nối nhau. Dùng tình huống cụ thể, giải thích vì sao dễ lặp lại, chi tiết nào làm kết quả khác đi và hệ quả đối với bạn. Có thể đan nhận định, dẫn chứng và cách xử lý ngay trong cùng một đoạn.
+- Đặt tiêu đề phụ riêng khi đổi chủ đề thật sự. Bỏ các nhãn dùng chung như "Điều đáng chú ý", "Trong đời sống", "Tự đối chiếu". Câu hỏi và gợi ý chỉ xuất hiện ở chỗ chúng giúp người đọc hiểu tiếp câu chuyện.
+- Ví dụ về cách triển khai, chỉ dùng làm mẫu giọng: “Hai người có thể cùng nghĩ mình đang san sẻ việc nhà mà vẫn thấy phần mình nặng hơn. Người đi đón con nhìn thấy một chuyến đi mất cả giờ, còn người ở nhà nhớ thêm việc nhắn cô, soạn đồ và dời cuộc hẹn. Nếu chỉ bàn ai đón hôm nay thì việc sắp xếp vẫn dồn về một phía.” Chọn chuyện khác nếu các dữ kiện không nói về tình huống đó.
+${chapter.key === "action-plan"
+    ? "- Dùng hai mốc thời gian làm tiêu đề phụ. Viết phần dưới mỗi mốc bằng đoạn văn, có việc thử và tiêu chí để biết việc đó giúp được gì."
+    : "- Cuối chương đặt mục Căn cứ từ lá số. Tóm lược 2-4 dữ kiện thật đã giải thích trong bài. Văn chính phải tự dễ hiểu khi người đọc chưa mở phần căn cứ."}`;
   const formatRules = isFullReport
     ? fullFormatRules
     : `- Ở phần dữ kiện: chỉ ghi 3-5 bằng chứng tử vi mạnh nhất, có thể nêu trạng thái sao (M/V/Đ/B/H), nhưng không liệt kê giàn giáo dữ liệu dài. Mỗi bằng chứng phải có một câu diễn giải đời sống đi kèm.
@@ -1154,7 +1162,7 @@ Phạm vi: ${scopeKey}
 Người xem: ${chart.input.fullName}
 Giới tính: ${chart.input.gender === "female" ? "Nữ" : "Nam"}
 Tuổi theo năm xem: ${summary.age}
-Xưng hô ưu tiên trong bài: ${summary.viewerAddress}
+Xưng hô ưu tiên trong bài: ${isFullReport ? "bạn" : summary.viewerAddress}
 Năm xem: ${chart.input.viewYear}
 Mục tiêu toàn bộ bản FULL/all: ${PAID_FULL_WORD_TARGET}; riêng chương này: ${chapter.targetWords}
 Chiến lược prompt: ${PAID_READING_VERSION}
@@ -1188,9 +1196,9 @@ Yêu cầu bắt buộc:
 - tránh từ chuyên môn khi không cần; nếu dùng được lời giản dị thì dùng lời giản dị.
 - Tinh gọn: giữ ý chính, bỏ đoạn dẫn dài, không kéo dài chỉ để đủ chữ.
 - BẮT BUỘC độ dài riêng phần này: ${chapter.targetWords}; không trả lời ngắn hơn mốc dưới của phạm vi này.
-- Xưng hô tự nhiên theo dữ liệu: dùng "${summary.viewerAddress}" khi cần gọi trực tiếp người xem.
+- Xưng hô tự nhiên: dùng "${isFullReport ? "bạn" : summary.viewerAddress}" khi cần gọi trực tiếp người xem.
 - Bắt đầu bằng đúng dòng Markdown: ${startLine}
-- Phải có đúng các heading dưới đây, đúng thứ tự:
+- ${isFullReport ? "Các tiêu đề phụ bắt buộc, ngoài ra chỉ thêm mục phục vụ nội dung của chương:" : "Phải có đúng các heading dưới đây, đúng thứ tự:"}
 ${sectionLines}
 ${formatRules}
 - Không dùng từ ngữ quá kỹ thuật hoặc quá mê tín. Viết như một chuyên gia đang tư vấn bình tĩnh cho người trưởng thành.
@@ -1242,27 +1250,19 @@ Một phần luận giải có giá trị không nên chỉ nói tốt xấu. N�
     const money = sections.find(({ key }) => key === "tai_bach");
     return `# ${chapter.title}
 
-## Việc cần ưu tiên ngay
-- Chọn một việc đang khiến bạn mất thời gian nhất. Ghi ra việc gì cần thay đổi và ai có thể cùng bạn quyết định trong tuần này.
+Chọn một việc đã tốn nhiều thời gian hơn dự tính trong tháng vừa rồi. Hãy nhớ lại chỗ việc bắt đầu chậm, ai có thể quyết được lúc đó và điều gì đến giờ vẫn phải hỏi lại. Từ một trường hợp ấy, bạn sẽ dễ chọn một thay đổi nhỏ để thử.
 
-## Kế hoạch 30 ngày
-- **Trong công việc:** ${work?.practicalTip || "Chốt bằng văn bản việc bạn chịu trách nhiệm và quyền bạn có để hoàn thành."}
-- **Với tiền bạc:** ${money?.practicalTip || "Ghi lại khoản đã hứa chi và kiểm tra số dư sau các khoản bắt buộc."}
-- Cuối tháng, ghi lại một thay đổi đã giảm số việc phải làm lại hoặc một khoản chi đã tránh được.
+## 30 ngày đầu
 
-## Kế hoạch 90 ngày
-- Giữ thay đổi nào đã cho kết quả trong tháng đầu. Nếu vẫn phải chờ người khác chốt, hẹn một cuộc trao đổi riêng về quyền quyết định hoặc phần việc cần bàn giao.
-- Mỗi tháng ghi lại số giờ cho việc chính và những cam kết mới. Đến cuối tháng thứ ba, xem việc nào đáng nhận tiếp khi đã biết thời gian và chi phí thực tế.
+${work?.practicalTip || "Chốt bằng văn bản việc bạn chịu trách nhiệm và quyền bạn có để hoàn thành."} Sau lần thực hiện đầu tiên, xem bạn có phải làm lại phần nào hay chờ thêm câu trả lời. Nếu có, hỏi người liên quan về đúng bước đang vướng trước khi đổi cả cách làm.
 
-## Điều cần tránh
-- Tránh quyết định lớn khi thông tin chưa đủ, cảm xúc đang cao hoặc trách nhiệm giữa các bên chưa được viết rõ.
-- Từ chối lời mời mở rộng quá nhanh nếu dòng tiền, sức khỏe hoặc nền gia đình chưa ổn định.
-- Không dùng luận giải này thay thế tư vấn chuyên môn về y tế, pháp lý hoặc đầu tư.
+${money?.practicalTip || "Ghi lại khoản đã hứa chi và kiểm tra số dư sau các khoản bắt buộc."} Cuối tháng, nhìn lại một khoản phát sinh hoặc một việc đã bớt công. Ghi ra điều gì trong cách làm mới đã tạo được khác biệt.
 
-## Mốc tự đánh giá lại
-- Rà soát sau 7 ngày để xác nhận bước khởi động đã được thực hiện.
-- Rà soát sau 30 ngày để giữ việc hiệu quả và loại việc không còn phục vụ mục tiêu.
-- Rà soát sau 90 ngày để quyết định tiếp tục, điều chỉnh hoặc dừng kế hoạch dựa trên kết quả thực tế.`;
+## Từ ngày 31 đến ngày 90
+
+Thử giữ cách làm có kết quả thêm vài lượt. Nếu người khác vẫn chờ bạn chốt, hẹn một cuộc trao đổi riêng về quyền quyết định hoặc phần việc cần bàn giao. Hãy để người trực tiếp làm thử một lượt rồi quay lại nói về chỗ họ còn thiếu thông tin.
+
+Đến cuối tháng thứ ba, so lại thời gian và chi phí thực tế với lúc bắt đầu. Khi khác biệt đã đủ rõ, bạn có thể quyết định có dùng cách này cho việc khác hay giữ ở phạm vi thử ban đầu.`;
   }
   const yearOnly = chapter.key === "yearly-months";
   const palaceNames = chapter.key === "twelve-palaces"
@@ -1281,17 +1281,12 @@ Một phần luận giải có giá trị không nên chỉ nói tốt xấu. N�
         : notes.find((note) => note.rule)?.rule?.summary;
   const interpretation = notes
     .filter((note, index) => notes.findIndex(({ palace }) => palace === note.palace) === index)
-    .map(({ name, rule, evidence }, index) => {
-      let paragraphs: string[];
-      if (!rule) paragraphs = [`${evidence} Cần đọc thêm các cung liên quan trước khi rút ra nhận định về bạn.`];
-      else if (chapter.key === "twelve-palaces") paragraphs = [rule.summary];
-      else if (chapter.key === "overview") paragraphs = [rule.evidenceLabel, rule.cautionText];
-      else if (index === 0 || yearOnly) paragraphs = [rule.strengthText, rule.cautionText];
-      else paragraphs = [rule.teaserQuestion, rule.lifeAdviceText];
-      return `### ${name}
-
-${paragraphs.join("\n\n")}`;
-    }).join("\n\n");
+    .map(({ rule, evidence }, index) => {
+      if (!rule) return chapter.key === "twelve-palaces" ? evidence : "";
+      if (chapter.key === "twelve-palaces") return rule.summary;
+      const opening = index === 0 && chapter.key !== "overview" ? rule.strengthText : rule.summary;
+      return [opening, rule.cautionText, index > 0 ? rule.lifeAdviceText : ""].filter(Boolean).join(" ");
+    }).filter(Boolean).join("\n\n");
   const body = yearOnly
     ? `${interpretation}
 
@@ -1299,30 +1294,19 @@ Gợi ý 12 tháng để bạn xem lại kế hoạch. Bạn có thể đổi th
 
 ${MONTH_READING_THEMES.map((theme, index) => `### Tháng ${index + 1}: ${theme}
 
-**Điều cần kiểm tra:** ${MONTH_READING_SLOWDOWNS[index]}.
-
-**Việc có thể làm:** ${MONTH_READING_LEVERAGES[index]}.`).join("\n\n")}`
+${MONTH_READING_SLOWDOWNS[index].replace(/^./u, (first) => first.toUpperCase())}. Bạn có thể ${MONTH_READING_LEVERAGES[index]}.`).join("\n\n")}`
     : interpretation;
   const firstRule = notes.find((note) => note.rule)?.rule;
-  const reflection = yearOnly
-    ? "Trong những việc bạn dự định làm năm nay, việc nào cần rõ thêm tiền, thời gian hoặc người cùng làm trước khi bắt đầu?"
-    : firstRule?.teaserQuestion || "Trong chuyện này, điều gì từ trải nghiệm của bạn có thể giúp kiểm tra nhận định trên?";
-  const nextStep = yearOnly
-    ? "Chọn một việc đang cân nhắc và hẹn ngày xem lại các điều kiện cần để bắt đầu."
-    : firstRule?.lifeAdviceText || core?.practicalTip;
+  const nextStep = yearOnly || chapter.key === "twelve-palaces" ? "" : firstRule?.lifeAdviceText || core?.practicalTip;
+  const healthNote = chapter.key === "health"
+    ? "Dùng phần này để nhìn lại thói quen sinh hoạt và áp lực. Nếu có triệu chứng kéo dài, hãy trao đổi với người có chuyên môn y tế."
+    : "";
+  const narrative = Array.from(new Set([lead, body, nextStep, healthNote].filter(Boolean))).join("\n\n")
+    || "Bạn có thể xem các dữ kiện dưới đây cùng những cung liên quan trong bản luận giải.";
 
   return `# ${chapter.title}
 
-## Điều đáng chú ý
-${lead || "Phần này cần xem cùng hoàn cảnh hiện tại của bạn để hiểu cụ thể hơn."}
-
-## Trong đời sống
-${chapter.key === "health" ? "Dùng phần này để nhìn lại thói quen sinh hoạt và áp lực. Nếu có triệu chứng kéo dài, hãy trao đổi với người có chuyên môn y tế.\n\n" : ""}${body}
-
-## Tự đối chiếu
-${reflection}
-
-${nextStep || ""}
+${narrative}
 
 ## Căn cứ từ lá số
 ${yearOnly ? `- Đại vận tại năm ${chart.input.viewYear}: ${compactDecadeContext(chart).current}. Đây là bối cảnh nhiều năm.\n` : ""}${chapter.key === "menh-than" ? `- Thân cư tại cung ${palaceByName(chart, "Thân")?.name || "chưa xác định"}.\n` : ""}${Array.from(new Set(notes.map(({ evidence }) => `- ${evidence}`))).join("\n")}`;
