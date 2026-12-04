@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, Sparkles } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { ChartBoard } from "@/components/chart-board";
 import { FeedbackActions } from "@/components/feedback-actions";
 import { FullReadingJobPanel } from "@/components/full-reading-job-panel";
 import { PaidReadingExperience } from "@/components/paid-reading-experience";
 import { ReadingPanel } from "@/components/reading-panel";
-import { getDeepReadingSummary } from "@/lib/ai";
+import { refreshLegacyPaidReading } from "@/lib/ai";
 import { getCurrentUser } from "@/lib/auth";
 import { getAnyCompletedReading, getCachedReading, getChart, getFeaturePrices, getOperationSettings, getReadingJobById, getReadingJobByScope, getReadingProgress } from "@/lib/data";
 import { normalizePaidReading } from "@/lib/paid-reading-presentation";
@@ -51,8 +51,7 @@ export default async function AdvancedReadingPage({
         : null;
   if (!fullReading && !pendingReading) redirect(`/la-so/${id}`);
 
-  const summary = getDeepReadingSummary(record.chart);
-  const normalizedReading = fullReading ? normalizePaidReading(fullReading.content) : null;
+  const normalizedReading = fullReading ? normalizePaidReading(refreshLegacyPaidReading(record.chart, fullReading.content)) : null;
   const savedProgress = fullReading ? await getReadingProgress(user.id, fullReading.id) : null;
 
   return (
@@ -70,31 +69,15 @@ export default async function AdvancedReadingPage({
               <p className="mt-2 max-w-3xl text-stone-600">
                 {pendingReading
                   ? "Bản luận giải đang được tạo theo từng chương. Trang này sẽ tự cập nhật khi hoàn tất."
-                  : `Bản phân tích chuyên sâu năm ${record.chart.input.viewYear}, mục tiêu ${summary.wordTarget}, đã lưu để xem lại bất cứ lúc nào.`}
+                  : `Bản luận giải năm ${record.chart.input.viewYear}. Bạn có thể bắt đầu từ phần đang quan tâm và quay lại đọc tiếp sau.`}
               </p>
             </div>
-            <span className={`inline-flex w-fit items-center gap-2 rounded-full px-4 py-2 text-sm font-black ${pendingReading ? "bg-orange-50 text-orange-800" : "bg-emerald-50 text-emerald-700"}`}>
-              <Sparkles size={18} /> {pendingReading ? "Đang tạo bản FULL" : "Đã mở nâng cao"}
-            </span>
-          </div>
-
-          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            {summary.scores.map((score) => (
-              <div key={score.key} className="rounded-2xl border border-orange-100 bg-orange-50/60 p-4" data-testid="advanced-reading-score">
-                <p className="text-sm font-bold text-stone-600">{score.label}</p>
-                <p className="mt-1 text-3xl font-black text-orange-700">{score.value}</p>
-                <p className="mt-1 text-xs font-semibold text-stone-500">Chỉ báo định hướng</p>
-              </div>
-            ))}
           </div>
 
           <div className="mt-5 flex flex-wrap gap-3">
             <Link href={`/la-so/${id}`} className="btn btn-ghost btn-small">
               Quay lại lá số
             </Link>
-            <button className="btn btn-ghost btn-small" type="button" disabled title="Sẽ bổ sung tải PDF ở bước sau">
-              Tải PDF sau
-            </button>
           </div>
         </section>
 
@@ -108,12 +91,6 @@ export default async function AdvancedReadingPage({
           />
         ) : (
         <>
-        <div className="mt-6 chart-frame">
-          <div className="min-w-[980px] md:min-w-0">
-            <ChartBoard chart={record.chart} />
-          </div>
-        </div>
-
         <section
           className="panel reading-content-panel mt-8"
           data-testid="advanced-reading-panel"
@@ -122,7 +99,8 @@ export default async function AdvancedReadingPage({
         >
           <PaidReadingExperience
             readingId={fullReading!.id}
-            content={normalizedReading!.content}
+            content={normalizedReading!.chapters.length ? "" : normalizedReading!.content}
+            preamble={normalizedReading!.preamble}
             chapters={normalizedReading!.chapters}
             initialProgress={savedProgress ? {
               chapterKey: savedProgress.chapterKey,
@@ -133,6 +111,15 @@ export default async function AdvancedReadingPage({
           />
           <FeedbackActions label="luận giải nâng cao" />
         </section>
+
+        <details className="mt-6 paid-reading-chart">
+          <summary>Xem lá số để đối chiếu</summary>
+          <div className="chart-frame">
+            <div className="min-w-[980px] md:min-w-0">
+              <ChartBoard chart={record.chart} />
+            </div>
+          </div>
+        </details>
 
         <div className="mt-8">
           <ReadingPanel chartId={id} chart={record.chart} featurePrices={featurePrices} />

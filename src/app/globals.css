@@ -8811,11 +8811,15 @@ button.is-loading:not(.icon-button)::before {
 
 .paid-reading-toc nav {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.35rem;
   margin-top: 0.75rem;
 }
 
 .paid-reading-toc a {
+  display: flex;
+  align-items: center;
+  min-height: 3rem;
   border-radius: 0.75rem;
   color: #57534e;
   font-size: 0.9rem;
@@ -8836,16 +8840,43 @@ button.is-loading:not(.icon-button)::before {
   transform: translateX(2px);
 }
 
-.paid-reading-experience .prose-content h1 {
+.paid-reading-chapter > h2 {
   scroll-margin-top: 7.5rem;
+  font-size: clamp(1.35rem, 3vw, 1.85rem);
+  line-height: 1.3;
+  margin-block: 0 1rem;
 }
 
-.paid-reading-experience .prose-content strong {
-  border-radius: 0.25rem;
-  background: linear-gradient(180deg, transparent 48%, rgba(253, 230, 138, 0.58) 48%);
-  color: #9a3412;
-  font-weight: 820;
-  padding-inline: 0.08em;
+.paid-reading-chapter {
+  min-width: 0;
+  padding-block: 1.5rem;
+  border-bottom: 1px solid #e7e5e4;
+}
+
+.paid-reading-chapter .prose-content :is(p, li) {
+  color: #3f3a36;
+  font-size: 1.0625rem;
+  line-height: 1.75;
+  text-align: left;
+}
+
+.paid-reading-chapter .prose-content strong {
+  font-weight: 700;
+}
+
+.paid-reading-chapter .prose-content h4 {
+  font-size: 1.0625rem;
+  margin: 1.15rem 0 0.5rem;
+}
+
+.paid-reading-chapter .free-overview-evidence {
+  margin-block: 1rem 0.25rem;
+}
+
+.paid-reading-chart > summary {
+  cursor: pointer;
+  padding-block: 0.85rem;
+  font-weight: 650;
 }
 
 .paid-reading-progress-fab {
@@ -8919,16 +8950,8 @@ button.is-loading:not(.icon-button)::before {
 }
 
 @media (min-width: 1024px) {
-  .paid-reading-layout {
-    grid-template-columns: 260px minmax(0, 1fr);
-    align-items: start;
-  }
-
-  .paid-reading-toc {
-    position: sticky;
-    top: 6rem;
-    max-height: calc(100vh - 7.5rem);
-    overflow-y: auto;
+  .paid-reading-toc nav {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 

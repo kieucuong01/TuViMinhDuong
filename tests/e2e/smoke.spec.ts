@@ -92,8 +92,9 @@ test.describe("core smoke flows", () => {
     await expect(page.getByTestId("advanced-reading-panel").or(page.getByTestId("full-reading-job-pending"))).toBeVisible();
     await expect(page.getByTestId("advanced-reading-panel")).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId("advanced-reading-toc")).toBeVisible();
-    await expect(page.getByTestId("advanced-reading-score")).toHaveCount(5);
-    await expect(page.getByTestId("advanced-reading-chapter-list").getByText("Chương")).toHaveCount(8);
+    await expect(page.getByTestId("advanced-reading-toc").getByRole("link")).toHaveCount(9);
+    await page.getByRole("link", { name: "Cách bạn kiếm, giữ và dùng tiền", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Cách bạn kiếm, giữ và dùng tiền", exact: true })).toBeFocused();
   });
 
   test("admin can create an article and the public page renders it", async ({ page }) => {

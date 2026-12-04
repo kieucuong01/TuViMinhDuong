@@ -3,10 +3,13 @@ export type PaidReadingDisplayChapter = {
   id: string;
   title: string;
   index: number;
+  body: string;
+  evidence: string;
 };
 
 export type NormalizedPaidReading = {
   content: string;
+  preamble: string;
   chapters: PaidReadingDisplayChapter[];
 };
 
@@ -15,6 +18,17 @@ const ACTION_GUIDE_KEY = "cam-nang-hanh-dong";
 const ACTION_PLAN_TITLE = "Kế hoạch hành động cá nhân";
 const ACTION_PLAN_KEY = "ke-hoach-hanh-dong-ca-nhan";
 const ANCHOR_KEY = "mo-neo";
+const CHAPTER_TITLES = [
+  "Điều nổi bật trong lá số của bạn",
+  "Bạn thường suy nghĩ và quyết định thế nào?",
+  "12 cung nói gì về từng mặt cuộc sống?",
+  "Cách làm việc và môi trường hợp với bạn",
+  "Cách bạn kiếm, giữ và dùng tiền",
+  "Tình cảm và chuyện gia đình",
+  "Sức khỏe và sinh hoạt",
+  "Điều cần lưu ý trong năm và từng tháng",
+  "Việc có thể làm trong 30 và 90 ngày",
+];
 
 export function paidReadingHeadingId(text: string) {
   return text
@@ -140,13 +154,21 @@ export function normalizePaidReading(content: string): NormalizedPaidReading {
 
   return {
     content: rendered,
+    preamble: preamble.join("\n").trim(),
     chapters: kept.map((chapter, index) => {
       const id = paidReadingHeadingId(chapter.title);
+      const number = Number(chapter.title.match(/^Chương ([1-9])\s*:/iu)?.[1]);
+      const evidence = extractSection(chapter.body, "can-cu-tu-la-so");
       return {
         key: id,
         id,
-        title: chapter.title.replace(/\*\*/g, ""),
+        title: CHAPTER_TITLES[number - 1] || chapter.title.replace(/\*\*/g, ""),
         index,
+        body: evidence.remaining.join("\n").trim()
+          .replace(/^## Mỏ neo\s*$/gmu, "## Điều đáng chú ý")
+          .replace(/^## Luận giải chi tiết\s*$/gmu, "## Trong đời sống")
+          .replace(/^### Trụ cột \d+:[ \t]*/gmu, "### "),
+        evidence: evidence.content.join("\n").trim(),
       };
     }),
   };

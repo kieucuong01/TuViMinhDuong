@@ -12,6 +12,7 @@ import {
 type PaidReadingExperienceProps = {
   readingId: string;
   content: string;
+  preamble: string;
   chapters: PaidReadingDisplayChapter[];
   initialProgress: ReadingProgressInput | null;
 };
@@ -23,6 +24,7 @@ function progressSignature(progress: ReadingProgressInput) {
 export function PaidReadingExperience({
   readingId,
   content,
+  preamble,
   chapters,
   initialProgress,
 }: PaidReadingExperienceProps) {
@@ -159,7 +161,9 @@ export function PaidReadingExperience({
   }, [persistProgress]);
 
   const scrollToChapter = (chapter: PaidReadingDisplayChapter) => {
-    document.getElementById(chapter.id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const heading = document.getElementById(chapter.id);
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: "start" });
     window.history.replaceState(null, "", `#${chapter.id}`);
   };
 
@@ -203,9 +207,7 @@ export function PaidReadingExperience({
     <div className="paid-reading-experience" ref={rootRef}>
       <div className="paid-reading-layout">
         <aside className="paid-reading-toc" data-testid="advanced-reading-toc">
-          <p>
-            <BookOpen size={17} aria-hidden="true" /> Mục lục
-          </p>
+          <p><BookOpen size={17} aria-hidden="true" /> Chọn phần bạn muốn đọc</p>
           <nav aria-label="Mục lục luận giải nâng cao">
             {chapters.map((chapter, index) => (
               <a
@@ -225,8 +227,31 @@ export function PaidReadingExperience({
         </aside>
 
         <article ref={reportRef} data-testid="advanced-reading-chapter-list">
-          <p className="eyebrow">Bản luận giải toàn bộ</p>
-          <MarkdownContent content={content} />
+          {chapters.length === 0 ? <MarkdownContent content={content} /> : (
+            <>
+              {preamble ? <MarkdownContent content={preamble} /> : null}
+              {chapters.map((chapter, index) => (
+                <section className="paid-reading-chapter" key={chapter.key} aria-labelledby={chapter.id}>
+                  <h2 id={chapter.id} tabIndex={-1}>{chapter.title}</h2>
+                  <MarkdownContent content={chapter.body} headingOffset={1} idPrefix={`${chapter.id}-`} />
+                  {chapter.evidence ? (
+                    <details className="free-overview-evidence">
+                      <summary>Vì sao lá số có nhận định này?</summary>
+                      <MarkdownContent content={chapter.evidence} headingOffset={1} idPrefix={`${chapter.id}-can-cu-`} />
+                    </details>
+                  ) : null}
+                  {chapters[index + 1] ? (
+                    <a className="free-overview-read-next" href={`#${chapters[index + 1].id}`} onClick={(event) => {
+                      event.preventDefault();
+                      scrollToChapter(chapters[index + 1]);
+                    }}>
+                      Đọc tiếp: {chapters[index + 1].title}
+                    </a>
+                  ) : null}
+                </section>
+              ))}
+            </>
+          )}
         </article>
       </div>
 

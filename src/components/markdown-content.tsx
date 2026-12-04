@@ -112,9 +112,13 @@ export function extractMarkdownHeadings(content: string): MarkdownHeading[] {
 type MarkdownContentProps = {
   content: string;
   afterFirstSection?: React.ReactNode;
+  headingOffset?: 0 | 1;
+  idPrefix?: string;
 };
 
-export function MarkdownContent({ content, afterFirstSection }: MarkdownContentProps) {
+export function MarkdownContent({ content, afterFirstSection, headingOffset = 0, idPrefix = "" }: MarkdownContentProps) {
+  const Heading2 = headingOffset ? "h3" : "h2";
+  const Heading3 = headingOffset ? "h4" : "h3";
   const nodes: React.ReactNode[] = [];
   const lines = content.trim().split(/\r?\n/);
   const headingIds = new Map<number, Map<string, number>>();
@@ -126,7 +130,7 @@ export function MarkdownContent({ content, afterFirstSection }: MarkdownContentP
   function headingId(title: string, level: number) {
     const seen = headingIds.get(level) || new Map<string, number>();
     headingIds.set(level, seen);
-    return uniqueHeadingId(title, seen);
+    return idPrefix + uniqueHeadingId(title, seen);
   }
 
   function insertAfterFirstSection() {
@@ -180,9 +184,9 @@ export function MarkdownContent({ content, afterFirstSection }: MarkdownContentP
       const title = text.slice(4);
       const readingBlock = READING_BLOCK_BY_TITLE[title as keyof typeof READING_BLOCK_BY_TITLE];
       nodes.push(
-        <h3 key={nodeKey} id={headingId(title, 3)} {...(readingBlock ? { "data-reading-block": readingBlock } : {})}>
+        <Heading3 key={nodeKey} id={headingId(title, 3)} {...(readingBlock ? { "data-reading-block": readingBlock } : {})}>
           {renderInline(title)}
-        </h3>,
+        </Heading3>,
       );
       nodeKey += 1;
       index += 1;
@@ -192,9 +196,9 @@ export function MarkdownContent({ content, afterFirstSection }: MarkdownContentP
     if (text.startsWith("## ")) {
       const title = text.slice(3);
       nodes.push(
-        <h2 key={nodeKey} id={headingId(title, 2)}>
+        <Heading2 key={nodeKey} id={headingId(title, 2)}>
           {renderInline(title)}
-        </h2>,
+        </Heading2>,
       );
       sawFirstH2 = true;
       nodeKey += 1;

@@ -11,6 +11,8 @@ const legacy = `# Trung tâm dữ liệu lá số
 Bạn có nội lực bền bỉ.
 ## Luận giải chi tiết
 Nội dung tổng quan.
+### Trụ cột 1: Bản thân và sức khỏe
+Nội dung cần giữ dưới tiêu đề phụ.
 ## Cẩm nang hành động
 - Giữ nhịp nghỉ ngơi.
 
@@ -32,10 +34,32 @@ describe("normalizePaidReading", () => {
     expect(result.content).toContain("## Chương 1: Tổng quan lá số");
     expect(result.content).toContain("- Giữ nhịp nghỉ ngơi.");
     expect(result.chapters.map((chapter) => chapter.title)).toEqual([
-      "Chương 1: Tổng quan lá số",
-      "Chương 2: Mệnh, Thân và khí chất cốt lõi",
+      "Điều nổi bật trong lá số của bạn",
+      "Bạn thường suy nghĩ và quyết định thế nào?",
       "Kế hoạch hành động cá nhân",
     ]);
+    expect(result.chapters[0]).toMatchObject({
+      id: "chuong-1-tong-quan-la-so",
+      key: "chuong-1-tong-quan-la-so",
+      body: expect.stringContaining("## Điều đáng chú ý"),
+    });
+    expect(result.chapters[0].body).toContain("### Bản thân và sức khỏe");
+  });
+
+  it("keeps chart evidence separate from the main reading without dropping text", () => {
+    const result = normalizePaidReading(`# Chương 5: Tài chính và cách quản trị tiền bạc
+## Điều đáng chú ý
+Bạn dễ nhận thêm việc khi chưa chốt tiền công.
+
+## Căn cứ từ lá số
+- Thiên Cơ ở Tài Bạch.
+
+## Tự đối chiếu
+Bạn từng nhận thêm việc ngoài thỏa thuận chưa?`);
+    const [chapter] = result.chapters;
+    expect(chapter.evidence).toBe("- Thiên Cơ ở Tài Bạch.");
+    expect(chapter.body).not.toContain("Thiên Cơ");
+    expect(chapter.body).toContain("Bạn từng nhận thêm việc ngoài thỏa thuận chưa?");
   });
 
   it("adds emphasis only when the anchor has no existing strong text", () => {

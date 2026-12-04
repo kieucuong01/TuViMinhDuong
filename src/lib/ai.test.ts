@@ -23,11 +23,13 @@ import {
   paidReadingChapterPrompt,
   paidReadingChapters,
   paidReadingMaxTokens,
+  refreshLegacyPaidReading,
   runReadingChapterTasks,
   splitFreeOverviewBlocks,
 } from "@/lib/ai";
 import { generateTuViChart } from "@/lib/chart";
 import { countVisibleMarkdownWords } from "@/lib/free-overview-presentation";
+import { normalizePaidReading } from "@/lib/paid-reading-presentation";
 
 const llmRouterMocks = vi.hoisted(() => ({
   generateWithLlmRouter: vi.fn(),
@@ -89,18 +91,18 @@ function completeGeneratedChapter(chapter: PaidReadingChapter, marker: string) {
   const filler = Array.from({ length: 720 }, (_, index) => `${marker}-word-${index}`).join(" ");
   const monthLines =
     chapter.key === "yearly-months"
-      ? Array.from({ length: 12 }, (_, index) => `- Thang ${index + 1}: uu tien viec ro rang, tranh quyet dinh voi.`).join("\n")
+      ? Array.from({ length: 12 }, (_, index) => `### Tháng ${index + 1}: Ưu tiên việc rõ ràng.\n\nKiểm tra trước khi quyết định.`).join("\n")
       : "";
 
   const sections = chapter.requiredSections.map((section, index) => {
     const body = index === 1
-      ? filler
+      ? [filler, monthLines].filter(Boolean).join("\n\n")
       : `- **${marker} key ${index + 1}.**
 - ${marker} action ${index + 1}.`;
     return `## ${section}\n${body}`;
   }).join("\n\n");
 
-  return `# ${chapter.title}\n\n${sections}${monthLines ? `\n\n${monthLines}` : ""}`;
+  return `# ${chapter.title}\n\n${sections}`;
 }
 
 beforeEach(() => {
@@ -445,7 +447,7 @@ describe("AI reading format", () => {
     ]);
     expect(chapters.some((chapter) => chapter.requiredSections.includes("Dữ kiện lá số đã dùng"))).toBe(false);
     expect(chapters.some((chapter) => chapter.requiredSections.includes("Cơ sở tử vi cần nắm"))).toBe(false);
-    expect(chapters.slice(0, 8).every((chapter) => chapter.requiredSections.join("|") === "Mỏ neo|Luận giải chi tiết")).toBe(true);
+    expect(chapters.slice(0, 8).every((chapter) => chapter.requiredSections.join("|") === "Điều đáng chú ý|Trong đời sống|Tự đối chiếu|Căn cứ từ lá số")).toBe(true);
     expect(chapters[8]).toMatchObject({
       key: "action-plan",
       requiredSections: [
@@ -481,11 +483,11 @@ describe("AI reading format", () => {
     const { content } = await generateReading(chart, "FULL", "all");
 
     expect(prompt).not.toContain("Trung tâm dữ liệu lá số");
-    expect(prompt).toContain("Mỏ neo - Độ sâu");
-    expect(prompt).toContain("không tạo section dữ kiện");
-    expect(prompt).toContain("không lặp lại cùng một nhận định");
+    expect(prompt).toContain("Điều đáng chú ý: mở bằng một nhận định riêng về bạn");
+    expect(prompt).toContain("Căn cứ từ lá số: nêu 2-4 dữ kiện");
+    expect(prompt).toContain("Mỗi chương trả lời một câu hỏi riêng");
     expect(prompt).toContain("2-4");
-    expect(prompt).toContain("**");
+    expect(prompt).toContain("tình huống cụ thể");
     expect(prompt).not.toContain("Dữ kiện các cung trọng yếu:");
 
     expect(content.match(/## Dữ kiện lá số đã dùng/g)).toBeNull();
@@ -505,6 +507,14 @@ describe("AI reading format", () => {
     expect(context).toContain("Kiểm tra dữ kiện trước quyết định");
     expect(context).not.toContain("Bỏ qua đoạn dài");
     expect(context.length).toBeLessThanOrEqual(12_000);
+  });
+
+  it("rejects extra chapter headings and empty monthly entries", () => {
+    const chapter = paidReadingChapters(sampleChart(), "FULL").find(({ key }) => key === "yearly-months")!;
+    const complete = completeGeneratedChapter(chapter, "annual");
+    expect(isCompletePaidChapter(complete, chapter)).toBe(true);
+    expect(isCompletePaidChapter(`# Mục thừa\n${complete}`, chapter)).toBe(false);
+    expect(isCompletePaidChapter(complete.replace("### Tháng 2: Ưu tiên việc rõ ràng.\n\nKiểm tra trước khi quyết định.", "### Tháng 2: Ưu tiên việc rõ ràng."), chapter)).toBe(false);
   });
 
   it("formats strategic full chapters as life pillars and yearly timeline cards", () => {
@@ -532,12 +542,11 @@ describe("AI reading format", () => {
       chapters.length,
     );
 
-    expect(twelvePalacesPrompt).toContain("### Trụ cột 1: Bản Thể & Sức Khỏe");
-    expect(twelvePalacesPrompt).toContain("### Trụ cột 2: Sự Nghiệp & Thịnh Vượng");
-    expect(twelvePalacesPrompt).toContain("### Trụ cột 3: Mạng Lưới Mối Quan Hệ");
-    expect(yearlyPrompt).toContain("nhịp từng tháng");
-    expect(yearlyPrompt).toContain("🔻 Điểm cần chậm lại");
-    expect(yearlyPrompt).toContain("🔹 Việc nên tận dụng");
+    expect(twelvePalacesPrompt).toContain("### Bản thân và sức khỏe");
+    expect(twelvePalacesPrompt).toContain("### Công việc, tiền bạc và chỗ ở");
+    expect(twelvePalacesPrompt).toContain("### Gia đình và người cùng làm");
+    expect(yearlyPrompt).toContain("### Tháng X");
+    expect(yearlyPrompt).toContain("một việc nên kiểm tra và một việc có thể làm");
   });
 
   it("builds paid prompts with word target, address, star states and yearly-star requirements", () => {
@@ -558,10 +567,10 @@ describe("AI reading format", () => {
 
     expect(prompt).toContain(PAID_FULL_WORD_TARGET);
     expect(prompt).toContain("Xưng hô ưu tiên");
-    expect(prompt).toContain("chú");
-    expect(prompt).toContain("(M/V/Đ/B/H)");
+    expect(prompt).toContain("Xưng hô ưu tiên trong bài: bạn");
+    expect(prompt).toContain("Giải nghĩa thuật ngữ bằng một câu ngắn");
     expect(prompt).toContain("sao lưu niên");
-    expect(prompt).toContain("đủ 12 tháng");
+    expect(prompt).toContain("đủ 12 mục");
     expect(prompt).toContain("Không tự tính lại lá số");
   });
 
@@ -581,13 +590,10 @@ describe("AI reading format", () => {
 
     expect(prompt).toContain("Không lặp lại lời chào ở đầu chương");
     expect(prompt).toContain("không được in lại nhãn nội bộ");
-    expect(prompt).toContain("Bảng ngữ cảnh 12 tháng");
+    expect(prompt).toContain("Lịch gợi ý 12 tháng");
     expect(prompt.match(/Tháng \d+:/g)).toHaveLength(12);
-    expect(prompt).toContain("mỗi tháng phải có trọng tâm riêng");
-    expect(prompt).toContain("ANTI-LOOP MONTH CONTRACT");
-    expect(prompt).toContain("mỗi tháng phải đổi cả cung tham chiếu, nhịp cảm xúc và hành động ưu tiên");
-    expect(prompt).toContain("không được dùng cùng một câu mở, cùng một cặp lời khuyên hoặc cùng một nhịp cảnh báo cho 2 tháng liền nhau");
-    expect(prompt).toContain("viết như lịch tư vấn cá nhân năm 2026, không như 12 đoạn copy được thay số tháng");
+    expect(prompt).toContain("không phải dữ kiện an sao theo tháng");
+    expect(prompt).not.toContain("Cung tham chiếu");
   });
 
   it("guides paid readings toward simple older-reader language and concrete value", () => {
@@ -631,7 +637,7 @@ describe("AI reading format", () => {
     expect(prompt).toContain("Phạm vi này nằm trong quá khứ so với năm xem 2026");
     expect(prompt).toContain("không khuyên người đọc làm việc trong năm đã qua");
     expect(prompt).toContain("Quá khứ -> nguyên nhân hiện tại -> định hướng tương lai");
-    expect(prompt).toContain('không dùng cụm "có thể bạn đã"');
+    expect(prompt).toContain("không coi sự kiện chưa được xác nhận là đã xảy ra");
     expect(prompt).toContain("tàn dư của giai đoạn cũ");
   });
 
@@ -755,8 +761,8 @@ ${filler}
     for (const chapter of chapters) {
       expect(content).toContain(`# ${chapter.title}`);
     }
-    expect(content).toContain("## Mỏ neo");
-    expect(content).toContain("## Luận giải chi tiết");
+    expect(content).toContain("## Điều đáng chú ý");
+    expect(content).toContain("## Trong đời sống");
     expect(content).not.toContain("## Cẩm nang hành động");
     expect(content).not.toContain("# Trung tâm dữ liệu lá số");
     expect(content).toContain("# Chương 9: Kế hoạch hành động cá nhân");
@@ -768,9 +774,33 @@ ${filler}
     const monthBodies = Array.from(content.matchAll(/^### Tháng \d+:\s*(.+)$/gm), (match) => match[1]);
     expect(monthBodies).toHaveLength(12);
     expect(new Set(monthBodies).size).toBe(12);
-    expect(content.match(/🔻 Điểm cần chậm lại/g)).toHaveLength(12);
-    expect(content.match(/🔹 Việc nên tận dụng/g)).toHaveLength(12);
-    expect(prompt).toContain("paid-personal-dossier-v6");
+    expect(content.match(/\*\*Điều cần kiểm tra:/g)).toHaveLength(12);
+    expect(content.match(/\*\*Việc có thể làm:/g)).toHaveLength(12);
+    expect(prompt).toContain("paid-reader-first-v7");
+  });
+
+  it("upgrades a stored report's old fallback chapter without changing authored chapters", () => {
+    const chart = sampleChart();
+    const [overview, , , , money] = paidReadingChapters(chart, "FULL");
+    const authored = `# ${money.title}\n\n## Mỏ neo\nBạn thường cân nhắc kỹ khi nhận việc mới.`;
+    const legacy = `# ${overview.title}\n\n## Mỏ neo\nChương này nên được đọc như một bản định hướng nhanh trước khi đi vào chi tiết: lời dẫn cũ.\n\n${authored}`;
+    const refreshed = refreshLegacyPaidReading(chart, legacy);
+    expect(refreshed).toContain(`# ${overview.title}\n\n## Điều đáng chú ý`);
+    expect(refreshed).toContain("## Căn cứ từ lá số");
+    expect(refreshed).not.toContain("lời dẫn cũ");
+    expect(refreshed.endsWith(authored)).toBe(true);
+    expect(refreshLegacyPaidReading(chart, refreshed)).toBe(refreshed);
+  });
+
+  it("preserves the action plan and progress key of a legacy eight-chapter report", () => {
+    const chart = sampleChart();
+    const legacy = paidReadingChapters(chart, "FULL").slice(0, 8).map(({ title }) =>
+      `# ${title}\n\n## Mỏ neo\nChương này nên được đọc như một bản định hướng nhanh trước khi đi vào chi tiết:\n\n## Cẩm nang hành động\n- Việc đã lưu của ${title}.`,
+    ).join("\n\n");
+    const refreshed = normalizePaidReading(refreshLegacyPaidReading(chart, legacy));
+    expect(refreshed.chapters).toHaveLength(9);
+    expect(refreshed.chapters.at(-1)?.key).toBe("ke-hoach-hanh-dong-ca-nhan");
+    expect(refreshed.chapters.at(-1)?.body.match(/Việc đã lưu của/g)).toHaveLength(8);
   });
 
   it("computes 5 directional score groups for the advanced report header", () => {
