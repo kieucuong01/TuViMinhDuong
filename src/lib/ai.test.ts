@@ -87,7 +87,7 @@ function youngSampleChart() {
   });
 }
 
-function completeGeneratedChapter(chapter: PaidReadingChapter, marker: string) {
+function completeGeneratedChapter(chapter: PaidReadingChapter, marker: string, chart?: ReturnType<typeof sampleChart>) {
   const paragraphs = Array.from({ length: 6 }, (_, paragraph) =>
     Array.from({ length: 120 }, (_, index) => `${marker}-word-${paragraph}-${index}`).join(" "),
   ).join("\n\n");
@@ -95,6 +95,19 @@ function completeGeneratedChapter(chapter: PaidReadingChapter, marker: string) {
     chapter.key === "yearly-months"
       ? Array.from({ length: 12 }, (_, index) => `### Tháng ${index + 1}: Ưu tiên việc rõ ràng.\n\nKiểm tra trước khi quyết định.`).join("\n")
       : "";
+
+  if (chart && chapter.key !== "action-plan") {
+    const anchors: Record<string, string> = { career: "Quan Lộc", money: "Tài Bạch", relationship: "Phu Thê", health: "Tật Ách" };
+    const primary = chart.palaces.find((palace) => palace.name === (anchors[chapter.key] || "Mệnh"))!;
+    const opposite = chart.palaces.find((palace) => palace.index === (primary.index + 6) % 12)!;
+    const yearly = chart.palaces.find((palace) => palace.yearlyStars.length)!;
+    const supporting = chapter.key === "yearly-months"
+      ? `- Cung ${yearly.name}, lưu niên: ${yearly.yearlyStars[0]} — Đối chiếu sao lưu.`
+      : `- Cung ${opposite.name}, lá số gốc: ${opposite.mainStars[0]} — Đối chiếu cung liên quan.`;
+    return [`# ${chapter.title}`, paragraphs, monthLines,
+      `## Căn cứ từ lá số\n- Cung ${primary.name}, lá số gốc: ${primary.mainStars[0]} — Nhận định chính.\n${supporting}`,
+    ].filter(Boolean).join("\n\n");
+  }
 
   const sections = chapter.requiredSections.map((section) => `## ${section}\n**${marker}** Kết luận bám lá số.`).join("\n\n");
 
@@ -158,7 +171,7 @@ describe("AI reading format", () => {
 
       if (chapter.key === failedChapter.key) throw new Error("chapter format exploded");
       return {
-        text: completeGeneratedChapter(chapter, `generated-${chapter.key}`),
+        text: completeGeneratedChapter(chapter, `generated-${chapter.key}`, chart),
         model: `mock-${chapter.key}`,
         provider: "deepseek",
       };
@@ -211,7 +224,7 @@ describe("AI reading format", () => {
       }
 
       return {
-        text: completeGeneratedChapter(chapter, `generated-${chapter.key}-attempt-${attempt}`),
+        text: completeGeneratedChapter(chapter, `generated-${chapter.key}-attempt-${attempt}`, chart),
         model: "deepseek/deepseek-v4-flash",
         provider: "deepseek",
       };
@@ -512,6 +525,35 @@ describe("AI reading format", () => {
     expect(isCompletePaidChapter(`# ${chapter.title}\n\nMột đoạn ngắn.\n\n## Căn cứ từ lá số\n${paragraph.repeat(8)}`, chapter)).toBe(false);
   });
 
+  it("checks the palace and the time layer of cited signs against the chart", () => {
+    const chart = sampleChart();
+    const chapter = paidReadingChapters(chart, "FULL").find(({ key }) => key === "yearly-months")!;
+    const birthPalace = chart.palaces.find((palace) => palace.supportStars.some((star) => star.startsWith("Hóa ")))!;
+    const birthSign = birthPalace.supportStars.find((star) => star.startsWith("Hóa "))!;
+    const yearPalace = chart.palaces.find((palace) => palace.yearlyStars.length > 0)!;
+    const yearSign = yearPalace.yearlyStars[0];
+    const report = completeGeneratedChapter(chapter, "annual").split("## Căn cứ từ lá số")[0]
+      + `## Căn cứ từ lá số\n- Cung ${birthPalace.name}, lá số gốc: ${birthSign} — Nêu bối cảnh.\n- Cung ${yearPalace.name}, lưu niên: ${yearSign} — Nêu việc cần nhìn lại.`;
+    expect(isCompletePaidChapter(report, chapter, chart)).toBe(true);
+    expect(isCompletePaidChapter(report.replace(`Cung ${birthPalace.name},`, `Cung ${birthPalace.name} tại ${birthPalace.branch},`), chapter, chart)).toBe(true);
+    expect(isCompletePaidChapter(report.replace(`lá số gốc: ${birthSign}`, `lưu niên: ${birthSign}`), chapter, chart)).toBe(false);
+    expect(isCompletePaidChapter(report.replace(yearSign, "L.Sao không có"), chapter, chart)).toBe(false);
+    const wrongPalace = chart.palaces.find((palace) => !palace.yearlyStars.includes(yearSign))!;
+    expect(isCompletePaidChapter(report.replace(`Cung ${yearPalace.name}, lưu niên`, `Cung ${wrongPalace.name}, lưu niên`), chapter, chart)).toBe(false);
+  });
+
+  it("supplies the actual career trines and opposing palace without leaking annual signs into the natal chapter", () => {
+    const chart = sampleChart();
+    const chapter = paidReadingChapters(chart, "FULL").find(({ key }) => key === "career")!;
+    const focus = { title: "Luận giải toàn bộ", evidence: [] };
+    const prompt = paidReadingChapterPrompt({ ...chart, palaces: chart.palaces.toReversed() }, "FULL", "all", focus, chapter, 3, 9);
+
+    expect(prompt).toMatch(/Quan Lộc: tam hợp (?:Mệnh, Tài Bạch|Tài Bạch, Mệnh); đối cung Phu Thê/u);
+    expect(prompt).toContain("Tứ Hóa trong lớp lá số gốc thuộc năm sinh");
+    expect(prompt).not.toContain("| lưu niên 2026:");
+    expect(prompt).not.toContain("- Cung Điền Trạch tại");
+  });
+
   it("rejects extra chapter headings and empty monthly entries", () => {
     const chapter = paidReadingChapters(sampleChart(), "FULL").find(({ key }) => key === "yearly-months")!;
     const complete = completeGeneratedChapter(chapter, "annual");
@@ -574,7 +616,7 @@ describe("AI reading format", () => {
     expect(prompt).toContain("Xưng hô ưu tiên");
     expect(prompt).toContain("Xưng hô ưu tiên trong bài: bạn");
     expect(prompt).toContain("Giải nghĩa thuật ngữ bằng một câu ngắn");
-    expect(prompt).toContain("sao lưu niên");
+    expect(prompt).toContain("| lưu niên 2026:");
     expect(prompt).toContain("đủ 12 mục");
     expect(prompt).toContain("Không tự tính lại lá số");
   });
@@ -595,9 +637,10 @@ describe("AI reading format", () => {
 
     expect(prompt).toContain("Không lặp lại lời chào ở đầu chương");
     expect(prompt).toContain("không được in lại nhãn nội bộ");
-    expect(prompt).toContain("Lịch gợi ý 12 tháng");
-    expect(prompt.match(/Tháng \d+:/g)).toHaveLength(12);
-    expect(prompt).toContain("không phải dữ kiện an sao theo tháng");
+    expect(prompt).toContain("như lịch tự đối chiếu");
+    expect(prompt).toContain("phát triển từ 2–3 chủ đề đã luận cho chính lá số này");
+    expect(prompt).toContain("không tự an nguyệt vận");
+    expect(prompt).not.toContain("khởi động kế hoạch và kiểm tra nền tảng");
     expect(prompt).not.toContain("Cung tham chiếu");
   });
 
@@ -781,7 +824,7 @@ ${filler}
     expect(new Set(monthBodies).size).toBe(12);
     expect(content).not.toContain("**Điều cần kiểm tra:");
     expect(content).not.toContain("**Việc có thể làm:");
-    expect(prompt).toContain("paid-reader-prose-v9");
+    expect(prompt).toContain("paid-chart-synthesis-v10");
   });
 
   it("upgrades a stored report's old fallback chapter without changing authored chapters", () => {
