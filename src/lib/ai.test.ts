@@ -13,6 +13,7 @@ import {
   assembleFreeOverviewContent,
   buildInstantFreeOverview,
   generateFreeOverview,
+  generateFreeOverviewBlock,
   generateReading,
   generateReadingWithProgress,
   getDeepReadingSummary,
@@ -173,7 +174,7 @@ describe("AI reading format", () => {
       return {
         text: completeGeneratedChapter(chapter, `generated-${chapter.key}`, chart),
         model: `mock-${chapter.key}`,
-        provider: "deepseek",
+        provider: "groq",
       };
     });
 
@@ -186,7 +187,6 @@ describe("AI reading format", () => {
 
     expect(maxActive).toBeLessThanOrEqual(3);
     expect(llmRouterMocks.generateWithLlmRouter).toHaveBeenCalledTimes(10);
-    expect(llmRouterMocks.generateWithLlmRouter.mock.calls.every(([options]) => options.thinking === "disabled")).toBe(true);
     expect(result.content).toContain(`generated-${chapters[0].key}`);
     expect(result.content).toContain(`# ${failedChapter.title}`);
     expect(result.content).not.toContain(`generated-${failedChapter.key}`);
@@ -198,7 +198,7 @@ describe("AI reading format", () => {
     expect(progressSnapshots.at(-1)?.completedChapters).toHaveLength(9);
   });
 
-  it("routes paid chapters through DeepSeek only", async () => {
+  it("routes paid chapters only through the free API providers", async () => {
     clearProviderEnv();
     llmRouterMocks.hasExternalLlmProvider.mockReturnValue(true);
 
@@ -218,15 +218,15 @@ describe("AI reading format", () => {
       if (chapter.key === weakChapter.key && attempt === 1) {
         return {
           text: `# ${chapter.title}\n\n## ${chapter.requiredSections[0]}\nToo short.`,
-          model: "deepseek/deepseek-v4-flash",
-          provider: "deepseek",
+          model: "groq/openai/gpt-oss-120b",
+          provider: "groq",
         };
       }
 
       return {
         text: completeGeneratedChapter(chapter, `generated-${chapter.key}-attempt-${attempt}`, chart),
-        model: "deepseek/deepseek-v4-flash",
-        provider: "deepseek",
+        model: "groq/openai/gpt-oss-120b",
+        provider: "groq",
       };
     });
 
@@ -241,12 +241,42 @@ describe("AI reading format", () => {
     );
 
     expect(weakChapterCalls).toHaveLength(2);
-    expect((weakChapterCalls[0][0] as { providerOrder?: string[] }).providerOrder).toEqual(["deepseek"]);
-    expect((weakChapterCalls[1][0] as { providerOrder?: string[] }).providerOrder).toEqual(["deepseek"]);
+    expect((weakChapterCalls[0][0] as { providerOrder?: string[] }).providerOrder).toEqual(["groq", "openrouter"]);
+    expect((weakChapterCalls[1][0] as { providerOrder?: string[] }).providerOrder).toEqual(["groq", "openrouter"]);
     expect(yearlyCalls).toHaveLength(1);
+    expect(weakChapterCalls[0][0].prompt).not.toContain(chart.input.fullName);
+    expect(weakChapterCalls[0][0].prompt).not.toContain("Dương lịch:");
     expect(result.content).toContain(`generated-${weakChapter.key}-attempt-2`);
-    expect(weakChapterMeta).toMatchObject({ key: weakChapter.key, model: "deepseek/deepseek-v4-flash", formatGuarded: false });
+    expect(weakChapterMeta).toMatchObject({ key: weakChapter.key, model: "groq/openai/gpt-oss-120b", formatGuarded: false });
     expect(promptMeta).not.toHaveProperty("modelPolicy");
+  });
+
+  it("fails a paid reading when neither free provider can generate a chapter", async () => {
+    clearProviderEnv();
+    llmRouterMocks.hasExternalLlmProvider.mockReturnValue(true);
+    llmRouterMocks.generateWithLlmRouter.mockResolvedValue(null);
+    const progress = vi.fn();
+
+    await expect(generateReadingWithProgress(sampleChart(), "FULL", "all", progress))
+      .rejects.toThrow("tạm thời");
+    expect(llmRouterMocks.generateWithLlmRouter).toHaveBeenCalledTimes(1);
+    expect(progress).not.toHaveBeenCalled();
+  });
+
+  it("keeps a valid free intro when the model adds an overlong trailing paragraph", async () => {
+    llmRouterMocks.hasExternalLlmProvider.mockReturnValue(true);
+    const chart = sampleChart();
+    const intro = splitFreeOverviewBlocks(buildInstantFreeOverview(chart)).blocks.intro;
+    llmRouterMocks.generateWithLlmRouter.mockResolvedValue({
+      text: intro.replaceAll(chart.input.fullName, "Người xem") + "\n\n" + "Chi tiết bổ sung. ".repeat(50),
+      model: "groq/openai/gpt-oss-120b",
+      provider: "groq",
+    });
+
+    const result = await generateFreeOverviewBlock(chart, "intro");
+
+    expect(result.model).toBe("groq/openai/gpt-oss-120b");
+    expect(result.content).toBe(intro);
   });
 
   it("generates the free overview block-by-block with lightweight LLM polishing", async () => {
@@ -261,8 +291,8 @@ describe("AI reading format", () => {
       if (!key) throw new Error("Unknown free overview block prompt");
       return {
         text: blocks[key as keyof typeof blocks],
-        model: "deepseek/deepseek-v4-flash",
-        provider: "deepseek",
+        model: "groq/openai/gpt-oss-120b",
+        provider: "groq",
       };
     });
 
@@ -271,16 +301,18 @@ describe("AI reading format", () => {
     expect(FREE_OVERVIEW_MIN_WORDS).toBe(700);
     expect(FREE_OVERVIEW_MAX_WORDS).toBe(1350);
     expect(FREE_OVERVIEW_VERSION).toBe("free-reader-first-v14");
-    expect(result.model).toBe("deepseek/deepseek-v4-flash");
+    expect(result.model).toBe("groq/openai/gpt-oss-120b");
     expect(result).not.toHaveProperty("prompt");
     expect(isCompleteFreeOverview(result.content)).toBe(true);
     expect(result.content).toBe(llmContent);
     expect(llmRouterMocks.generateWithLlmRouter).toHaveBeenCalledTimes(5);
     const prompts = llmRouterMocks.generateWithLlmRouter.mock.calls.map(([options]) => String((options as { prompt: string }).prompt));
     expect(prompts.every((prompt) => prompt.length < 7000)).toBe(true);
+    expect(prompts.join("\n")).not.toContain(chart.input.fullName);
     expect(prompts[1]).toContain("Gọi người đọc là “bạn” và diễn đạt trực tiếp, không tự xưng");
     expect(prompts[1]).toContain("Chỉ nêu tháng hoặc thời điểm khi bản nháp có dữ kiện tương ứng");
     expect(prompts[0]).toContain("BLOCK CẦN VIẾT: intro");
+    expect(prompts[0]).toMatch(/Tối đa \d+ từ/);
     expect(prompts[1]).toContain("BLOCK CẦN VIẾT: section_1");
     expect(prompts[0]).toContain("BẢN NHÁP HỢP LỆ ĐANG HIỂN THỊ NHANH");
     expect(prompts[0]).toContain("Không khen xã giao");
@@ -290,8 +322,8 @@ describe("AI reading format", () => {
     expect(llmRouterMocks.generateWithLlmRouter).toHaveBeenCalledWith(
       expect.objectContaining({
         temperature: 0.42,
-        providerOrder: ["deepseek", "groq"],
-        thinking: "disabled",
+        providerOrder: ["groq", "openrouter"],
+        groqModel: "openai/gpt-oss-120b",
         attemptsPerProvider: 1,
       }),
     );
@@ -302,8 +334,8 @@ describe("AI reading format", () => {
     llmRouterMocks.hasExternalLlmProvider.mockReturnValue(true);
     llmRouterMocks.generateWithLlmRouter.mockResolvedValue({
       text: "Nội dung quá ngắn",
-      model: "deepseek/deepseek-v4-flash",
-      provider: "deepseek",
+      model: "groq/openai/gpt-oss-120b",
+      provider: "groq",
     });
 
     const result = await generateFreeOverview(sampleChart());
@@ -321,13 +353,13 @@ describe("AI reading format", () => {
     llmRouterMocks.generateWithLlmRouter
       .mockResolvedValueOnce({
         text: blocks.intro,
-        model: "deepseek/deepseek-v4-flash",
-        provider: "deepseek",
+        model: "groq/openai/gpt-oss-120b",
+        provider: "groq",
       })
       .mockResolvedValueOnce({
         text: "## 1. Năng lực thiên phú (Cung Mệnh)\n\nNội dung quá ngắn",
-        model: "deepseek/deepseek-v4-flash",
-        provider: "deepseek",
+        model: "groq/openai/gpt-oss-120b",
+        provider: "groq",
       });
 
     const result = await generateFreeOverview(chart);
@@ -337,16 +369,16 @@ describe("AI reading format", () => {
     expect(llmRouterMocks.generateWithLlmRouter).toHaveBeenCalledTimes(2);
   });
 
-  it("rejects a structured free LLM block outside the strict per-block budget", async () => {
+  it("rejects a free intro that cannot fit without dropping its only body paragraph", async () => {
     clearProviderEnv();
     llmRouterMocks.hasExternalLlmProvider.mockReturnValue(true);
     const chart = sampleChart();
     const blocks = splitFreeOverviewBlocks(buildInstantFreeOverview(chart)).blocks;
-    const longIntro = `${blocks.intro}\n\n${Array.from({ length: 40 }, () => "Đoạn thêm làm phần mở đầu vượt quá giới hạn cần thiết.").join(" ")}`;
+    const longIntro = `${blocks.intro} ${Array.from({ length: 40 }, () => "Đoạn thêm làm phần mở đầu vượt quá giới hạn cần thiết.").join(" ")}`;
     llmRouterMocks.generateWithLlmRouter.mockResolvedValue({
       text: longIntro,
-      model: "deepseek/deepseek-v4-flash",
-      provider: "deepseek",
+      model: "groq/openai/gpt-oss-120b",
+      provider: "groq",
     });
 
     const result = await generateFreeOverview(chart);

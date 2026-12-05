@@ -1,4 +1,4 @@
-export type LlmProvider = "deepseek" | "groq";
+export type LlmProvider = "deepseek" | "groq" | "openrouter";
 
 export type LlmResult = {
   text: string;
@@ -12,6 +12,7 @@ type GenerateOptions = {
   maxTokens?: number;
   providerOrder?: LlmProvider[];
   thinking?: "enabled" | "disabled";
+  groqModel?: string;
   attemptsPerProvider?: number;
   timeoutMs?: number;
   accept?: (result: LlmResult) => boolean;
@@ -31,7 +32,7 @@ function providerOrder(override?: LlmProvider[]): LlmProvider[] {
   const configured = (override?.length ? override.join(",") : process.env.LLM_PROVIDER_ORDER || "deepseek,groq")
     .split(/[\n,;]+/)
     .map((item) => item.trim().toLowerCase())
-    .filter((item): item is LlmProvider => item === "deepseek" || item === "groq");
+    .filter((item): item is LlmProvider => item === "deepseek" || item === "groq" || item === "openrouter");
 
   return configured.length ? configured : ["deepseek", "groq"];
 }
@@ -70,7 +71,7 @@ function requestSignal(timeoutMs?: number) {
 }
 
 async function callGroq(options: GenerateOptions, key: string): Promise<LlmResult> {
-  const model = process.env.GROQ_MODEL || "llama-3.1-8b-instant";
+  const model = options.groqModel || process.env.GROQ_MODEL || "llama-3.1-8b-instant";
   const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: {
@@ -81,7 +82,8 @@ async function callGroq(options: GenerateOptions, key: string): Promise<LlmResul
       model,
       messages: [{ role: "user", content: options.prompt }],
       temperature: options.temperature ?? 0.55,
-      max_tokens: options.maxTokens ?? 1200,
+      max_completion_tokens: options.maxTokens ?? 1200,
+      ...(model.startsWith("openai/gpt-oss-") ? { reasoning_effort: "low" } : {}),
     }),
     signal: requestSignal(options.timeoutMs),
   });
@@ -120,28 +122,58 @@ async function callDeepSeek(options: GenerateOptions, key: string): Promise<LlmR
   return { text: assertText(text, "deepseek"), model: `deepseek/${model}`, provider: "deepseek" };
 }
 
-export function hasExternalLlmProvider() {
-  return Boolean(
-    keysFromEnv("DEEPSEEK_API_KEY", "DEEPSEEK_API_KEYS").length ||
-      keysFromEnv("GROQ_API_KEY", "GROQ_API_KEYS").length,
-  );
+async function callOpenRouter(options: GenerateOptions, key: string): Promise<LlmResult> {
+  const model = "openrouter/free";
+  const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${key}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      model,
+      messages: [{ role: "user", content: options.prompt }],
+      temperature: options.temperature ?? 0.55,
+      max_tokens: options.maxTokens ?? 1200,
+      provider: { data_collection: "deny", max_price: { prompt: 0, completion: 0, request: 0 } },
+    }),
+    signal: requestSignal(options.timeoutMs),
+  });
+
+  if (response.status === 429) throw new ProviderRateLimitError("OpenRouter rate limited");
+  if (!response.ok) throw new Error(`OpenRouter error ${response.status}`);
+  const json = await response.json();
+  const text = json.choices?.[0]?.message?.content;
+  return { text: assertText(text, "openrouter"), model: `openrouter/${json.model || model}`, provider: "openrouter" };
+}
+
+const providers = {
+  deepseek: { key: "DEEPSEEK_API_KEY", keys: "DEEPSEEK_API_KEYS", call: callDeepSeek },
+  groq: { key: "GROQ_API_KEY", keys: "GROQ_API_KEYS", call: callGroq },
+  openrouter: { key: "OPENROUTER_API_KEY", keys: "OPENROUTER_API_KEYS", call: callOpenRouter },
+};
+
+export function hasExternalLlmProvider(order: readonly LlmProvider[] = ["deepseek", "groq"]) {
+  return order.some((provider) => {
+    const { key, keys } = providers[provider];
+    return keysFromEnv(key, keys).length > 0;
+  });
 }
 
 export async function generateWithLlmRouter(options: GenerateOptions): Promise<LlmResult | null> {
-  const deepSeekKeys = keysFromEnv("DEEPSEEK_API_KEY", "DEEPSEEK_API_KEYS");
-  const groqKeys = keysFromEnv("GROQ_API_KEY", "GROQ_API_KEYS");
   const errors: string[] = [];
   const attemptsPerProvider = Math.max(1, Math.min(3, Math.floor(options.attemptsPerProvider ?? 1)));
 
   for (const provider of providerOrder(options.providerOrder)) {
-    const keys = provider === "deepseek" ? deepSeekKeys : groqKeys;
+    const adapter = providers[provider];
+    const keys = keysFromEnv(adapter.key, adapter.keys);
     if (!keys.length) continue;
 
     for (let attempt = 0; attempt < attemptsPerProvider; attempt += 1) {
       const key = selectKey(keys, options.prompt, attempt);
       if (!key) continue;
       try {
-        const result = provider === "deepseek" ? await callDeepSeek(options, key) : await callGroq(options, key);
+        const result = await adapter.call(options, key);
         if (!options.accept || options.accept(result)) return result;
         errors.push(`${provider} returned a response rejected by the caller validator`);
       } catch (error) {

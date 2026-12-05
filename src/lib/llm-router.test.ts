@@ -13,6 +13,8 @@ const oldEnv = {
   GROQ_API_KEY: process.env.GROQ_API_KEY,
   GROQ_API_KEYS: process.env.GROQ_API_KEYS,
   GROQ_MODEL: process.env.GROQ_MODEL,
+  OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
+  OPENROUTER_API_KEYS: process.env.OPENROUTER_API_KEYS,
   LLM_PROVIDER_ORDER: process.env.LLM_PROVIDER_ORDER,
   [removedSingleKey]: process.env[removedSingleKey],
   [removedKeyList]: process.env[removedKeyList],
@@ -23,6 +25,8 @@ beforeEach(() => {
   process.env.DEEPSEEK_API_KEYS = "";
   process.env.GROQ_API_KEY = "";
   process.env.GROQ_API_KEYS = "";
+  process.env.OPENROUTER_API_KEY = "";
+  process.env.OPENROUTER_API_KEYS = "";
   process.env.LLM_PROVIDER_ORDER = "";
   process.env[removedSingleKey] = "";
   process.env[removedKeyList] = "";
@@ -164,6 +168,44 @@ describe("LLM router", () => {
 
     expect(result?.provider).toBe("groq");
     expect(result?.text).toBe("Groq answer");
+  });
+
+  it("uses only zero-price OpenRouter routing after Groq hits quota", async () => {
+    process.env.DEEPSEEK_API_KEY = "deepseek-test-key";
+    process.env.GROQ_API_KEY = "groq-test-key";
+    process.env.OPENROUTER_API_KEY = "openrouter-test-key";
+    const requests = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(null, { status: 429 }))
+      .mockResolvedValueOnce(providerResponse("Bản luận giải dự phòng"));
+
+    await expect(generateWithLlmRouter({
+      prompt: "Luận giải lá số mẫu",
+      providerOrder: ["groq", "openrouter"],
+    })).resolves.toMatchObject({ provider: "openrouter", text: "Bản luận giải dự phòng" });
+
+    expect(requests.mock.calls.map(([url]) => url)).toEqual([
+      "https://api.groq.com/openai/v1/chat/completions",
+      "https://openrouter.ai/api/v1/chat/completions",
+    ]);
+    expect(JSON.parse(String(requests.mock.calls[1][1]?.body))).toMatchObject({
+      model: "openrouter/free",
+      provider: { data_collection: "deny", max_price: { prompt: 0, completion: 0, request: 0 } },
+    });
+  });
+
+  it("does not call DeepSeek when both free reading providers are unavailable", async () => {
+    process.env.DEEPSEEK_API_KEY = "deepseek-test-key";
+    process.env.GROQ_API_KEY = "groq-test-key";
+    process.env.OPENROUTER_API_KEY = "openrouter-test-key";
+    const requests = vi.spyOn(globalThis, "fetch")
+      .mockImplementation(async () => new Response(null, { status: 429 }));
+
+    await expect(generateWithLlmRouter({
+      prompt: "Luận giải lá số mẫu",
+      providerOrder: ["groq", "openrouter"],
+    })).resolves.toBeNull();
+    expect(requests).toHaveBeenCalledTimes(2);
+    expect(requests.mock.calls.some(([url]) => String(url).includes("deepseek"))).toBe(false);
   });
 
   it("contains no removed provider implementation", () => {

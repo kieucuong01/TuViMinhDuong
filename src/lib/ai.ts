@@ -15,10 +15,12 @@ export const PAID_READING_CHAPTER_MAX_TOKENS = 7000;
 export const FREE_OVERVIEW_VERSION = "free-reader-first-v14";
 export const PAID_READING_VERSION = "paid-chart-synthesis-v10";
 export const PAID_FULL_WORD_TARGET = "5.000-7.000 từ";
-export const READING_PROVIDER_ORDER = ["deepseek"] as const;
+export const READING_PROVIDER_ORDER = ["groq", "openrouter"] as const;
+const READING_GROQ_MODEL = "openai/gpt-oss-120b";
+const READING_SUBJECT = "Người xem";
+const READING_UNAVAILABLE = "Dịch vụ luận giải đang tạm thời quá tải. Bạn có thể thử lại sau.";
 export const FREE_OVERVIEW_BLOCK_KEYS = ["intro", "section_1", "section_2", "section_3", "section_4"] as const;
 export type FreeOverviewBlockKey = (typeof FREE_OVERVIEW_BLOCK_KEYS)[number];
-const FREE_OVERVIEW_PROVIDER_ORDER = ["deepseek", "groq"] as const;
 
 const IMPORTANT_PALACES = ["Mệnh", "Thân", "Quan Lộc", "Tài Bạch", "Phu Thê", "Tật Ách", "Thiên Di"];
 const GOOD_STAR_HINTS = ["Lộc", "Khoa", "Quyền", "Tả", "Hữu", "Xương", "Khúc", "Khôi", "Việt", "Thiên Mã", "Long Trì", "Phượng"];
@@ -39,6 +41,10 @@ export type PaidReadingChapter = {
   instruction: string;
   targetWords: string;
 };
+
+function chartForReadingProvider(chart: TuViChart): TuViChart {
+  return { ...chart, input: { ...chart.input, fullName: READING_SUBJECT } };
+}
 
 function isLlmDisabledForSmoke() {
   return process.env.PLAYWRIGHT_DISABLE_LLM === "1";
@@ -286,8 +292,8 @@ export type PaidReadingGenerationProgress = {
 
 function paidReadingConcurrencyLimit(type: ReadingKey) {
   if (type !== "FULL") return 1;
-  const configured = Number(process.env.PAID_READING_CHAPTER_CONCURRENCY || 3);
-  return Math.max(1, Math.min(3, Number.isFinite(configured) ? Math.floor(configured) : 3));
+  const configured = Number(process.env.PAID_READING_CHAPTER_CONCURRENCY || 1);
+  return Math.max(1, Math.min(3, Number.isFinite(configured) ? Math.floor(configured) : 1));
 }
 
 function paidReadingPromptMeta(
@@ -347,6 +353,7 @@ export async function generateReadingWithProgress(
   onProgress?: (progress: PaidReadingGenerationProgress) => Promise<void> | void,
 ) {
   const focus = getFocusData(chart, type, scopeKey);
+  const providerChart = chartForReadingProvider(chart);
   const chapters = paidReadingChapters(chart, type);
   const summary = getDeepReadingSummary(chart);
   const completedByIndex = new Array<PaidReadingChapterOutput | undefined>(chapters.length);
@@ -377,7 +384,9 @@ export async function generateReadingWithProgress(
     return output;
   };
 
-  if (isLlmDisabledForSmoke() || !hasExternalLlmProvider()) {
+  const llmDisabled = isLlmDisabledForSmoke();
+  if (llmDisabled || !hasExternalLlmProvider(READING_PROVIDER_ORDER)) {
+    if (!llmDisabled && process.env.NODE_ENV === "production") throw new Error(READING_UNAVAILABLE);
     const outputs: PaidReadingChapterOutput[] = [];
     for (const [index, chapter] of chapters.entries()) {
       const actionContext = chapter.key === "action-plan"
@@ -392,15 +401,21 @@ export async function generateReadingWithProgress(
     };
   }
 
+  let providerUnavailable = false;
   const generateChapter = async (chapter: PaidReadingChapter, index: number, actionContext = "") => {
-    const prompt = paidReadingChapterPrompt(chart, type, scopeKey, focus, chapter, index, chapters.length, actionContext);
+    if (providerUnavailable) return null;
+    const prompt = paidReadingChapterPrompt(providerChart, type, scopeKey, focus, chapter, index, chapters.length, actionContext);
     const maxTokens = paidReadingMaxTokens(type, chapter);
     let generated: Awaited<ReturnType<typeof generatePaidChapter>> = null;
     let chapterError: string | null = null;
     try {
-      generated = await generatePaidChapter(prompt, maxTokens, type);
+      generated = await generatePaidChapter(prompt, maxTokens);
     } catch (error) {
       chapterError = error instanceof Error ? error.message : String(error);
+    }
+    if (!generated && !chapterError) {
+      providerUnavailable = true;
+      return null;
     }
     let generatedContent = generated?.content?.trim() || "";
     let hasCompleteContent = isCompletePaidChapter(generatedContent, chapter, chart);
@@ -410,8 +425,12 @@ export async function generateReadingWithProgress(
         const retryPrompt = generatedContent && type === "FULL"
           ? `${prompt}\n\nLần viết trước chưa đạt. Viết lại cả chương đủ độ dài và đúng dữ kiện; đối chiếu vị trí và lớp thời gian của từng sao trong phần căn cứ trước khi kết thúc.`
           : prompt;
-        const retry = await generatePaidChapter(retryPrompt, maxTokens, type);
-        const retryContent = retry?.content?.trim() || "";
+        const retry = await generatePaidChapter(retryPrompt, maxTokens);
+        if (!retry) {
+          providerUnavailable = true;
+          return null;
+        }
+        const retryContent = retry.content.trim();
         if (retryContent) {
           generated = retry;
           generatedContent = retryContent;
@@ -451,10 +470,14 @@ export async function generateReadingWithProgress(
     (chapter, index) => generateChapter(chapter, index),
   );
 
+  if (!outputs.every((output) => output !== null)) throw new Error(READING_UNAVAILABLE);
+
   if (actionIndex >= 0) {
     const actionChapter = chapters[actionIndex];
     const actionContext = buildPaidActionPlanContext(outputs.map((output) => output.content));
-    outputs.push(await generateChapter(actionChapter, actionIndex, actionContext));
+    const actionOutput = await generateChapter(actionChapter, actionIndex, actionContext);
+    if (!actionOutput) throw new Error(READING_UNAVAILABLE);
+    outputs.push(actionOutput);
   }
 
   return {
@@ -549,7 +572,6 @@ function compactFocusedChartContext(chart: TuViChart, type: ReadingKey, scopeKey
   const decade = compactDecadeContext(chart);
   return `Dữ liệu trọng tâm đã rút gọn:
 - Người xem: ${chart.input.fullName}; giới tính: ${chart.input.gender === "female" ? "Nữ" : "Nam"}; năm xem: ${chart.input.viewYear}; tuổi xem: ${decade.currentAge}.
-- Dương lịch: ${chart.solar.day}/${chart.solar.month}/${chart.solar.year}; âm lịch: ${chart.lunar.day}/${chart.lunar.month}/${chart.lunar.year}; Can chi: ${chart.canChi.year} / ${chart.canChi.month} / ${chart.canChi.day} / ${chart.canChi.hour}.
 - Mệnh/Thân/Cục: ${chart.menh} / ${chart.than} / ${chart.cuc}; bản mệnh: ${chart.banMenh}; âm dương: ${chart.amDuong}; đại vận hiện tại: ${decade.current}.
 - Trọng tâm mở khóa: ${focus.title}.
 - Bằng chứng bắt buộc phải dùng:
@@ -782,14 +804,17 @@ export function assembleFreeOverviewContent(fallbackContent: string, llmBlocks: 
   return parts.join("\n\n").trim();
 }
 
+function freeOverviewBlockBudget(key: FreeOverviewBlockKey, draft: ReturnType<typeof splitFreeOverviewBlocks>) {
+  const draftWords = FREE_OVERVIEW_BLOCK_KEYS.reduce((total, item) => total + countVisibleMarkdownWords(draft.blocks[item]), 0);
+  // Reserve each block's share so individually valid rewrites also fit when assembled.
+  return Math.floor((FREE_OVERVIEW_MAX_WORDS - countVisibleMarkdownWords(draft.finalCta))
+    * countVisibleMarkdownWords(draft.blocks[key]) / draftWords);
+}
+
 export function isCompleteFreeOverviewBlock(key: FreeOverviewBlockKey, chart: TuViChart, content: string) {
   const wordCount = countVisibleMarkdownWords(content);
   const draft = splitFreeOverviewBlocks(buildInstantFreeOverview(chart));
-  const draftWords = FREE_OVERVIEW_BLOCK_KEYS.reduce((total, item) => total + countVisibleMarkdownWords(draft.blocks[item]), 0);
-  // Reserve each block's share so individually valid rewrites also fit when assembled.
-  const blockBudget = Math.floor((FREE_OVERVIEW_MAX_WORDS - countVisibleMarkdownWords(draft.finalCta))
-    * countVisibleMarkdownWords(draft.blocks[key]) / draftWords);
-  if (wordCount > blockBudget) return false;
+  if (wordCount > freeOverviewBlockBudget(key, draft)) return false;
   if (OLD_FREE_OVERVIEW_LABELS.test(content)) return false;
   if (/[\[\]]/u.test(content)) return false;
   if (key === "intro") {
@@ -830,9 +855,9 @@ function blockStyleBrief() {
 Giữ riêng đoạn “Căn cứ từ lá số:” và đoạn “Để tự đối chiếu:” chứa đúng một câu hỏi. Chỉ dùng sao, cung và trạng thái đã được cung cấp. Giữ offer thật gồm Bản FULL 9 chương, lộ trình 12 tháng, kế hoạch 30/90 ngày, 3 câu hỏi với Cố vấn AI, mua một lần và đọc lại.`;
 }
 
-function buildFreeOverviewBlockPrompt(chart: TuViChart, key: FreeOverviewBlockKey, draftBlock: string) {
+function buildFreeOverviewBlockPrompt(chart: TuViChart, key: FreeOverviewBlockKey, draftBlock: string, wordBudget: number) {
   const evidence = formatChartEvidence(buildChartEvidenceProfile(chart));
-  const target = key === "intro" ? "70-140 từ" : "150-260 từ";
+  const targetWords = Math.min(wordBudget, key === "intro" ? 95 : 220);
   const heading = freeOverviewSectionHeading(key, chart);
   const sectionRule = key === "intro"
     ? "Chỉ viết phần mở đầu. Không viết heading cấp 2, không viết premium hook. Giữ đúng tiêu đề H1 và các dòng hồ sơ nếu có trong bản nháp."
@@ -844,7 +869,7 @@ ${blockStyleBrief()}
 
 BLOCK CẦN VIẾT: ${key}
 HEADING BẮT BUỘC: ${heading}
-ĐỘ DÀI: ${target}
+ĐỘ DÀI: khoảng ${targetWords} từ cho toàn phần, kể cả tiêu đề và các dòng hồ sơ hoặc gạch đầu dòng. Tối đa ${wordBudget} từ.
 QUY TẮC BLOCK: ${sectionRule}
 
 Dữ kiện lá số để kiểm chứng, không cần dùng hết:
@@ -858,7 +883,7 @@ ${draftBlock}
 Hãy viết lại block trên tự nhiên hơn, có cảm giác chuyên gia đang nói riêng với người xem. Giữ nguyên ý chính và offer Premium thật. Trả về duy nhất Markdown của block này.`;
 }
 
-function normalizeFreeOverviewBlockOutput(key: FreeOverviewBlockKey, chart: TuViChart, content: string, draftBlock: string) {
+function normalizeFreeOverviewBlockOutput(key: FreeOverviewBlockKey, chart: TuViChart, content: string, draftBlock: string, wordBudget: number) {
   let normalized = content.trim().replace(/\n{3,}/gu, "\n\n");
   const expectedHeading = freeOverviewSectionHeading(key, chart);
 
@@ -866,7 +891,11 @@ function normalizeFreeOverviewBlockOutput(key: FreeOverviewBlockKey, chart: TuVi
     const draftHeader = draftBlock.split(/\n\s*\n/u)[0]?.trim() || expectedHeading;
     normalized = normalized.replace(/^##\s+.+$/gmu, "").trim();
     if (!normalized.includes(expectedHeading)) normalized = `${draftHeader}\n\n${normalized}`.trim();
-    return normalized;
+    if (countVisibleMarkdownWords(normalized) <= wordBudget) return normalized;
+
+    const paragraphs = normalized.split(/\n\s*\n/u);
+    while (paragraphs.length > 1 && countVisibleMarkdownWords(paragraphs.join("\n\n")) > wordBudget) paragraphs.pop();
+    return paragraphs.join("\n\n").replace(/\n+(?:---|\*\*\*|___)\s*$/u, "").trim();
   }
 
   const firstH2 = normalized.match(/^##\s+.+$/mu)?.[0];
@@ -889,23 +918,36 @@ function normalizeFreeOverviewBlockOutput(key: FreeOverviewBlockKey, chart: TuVi
 
 export async function generateFreeOverviewBlock(chart: TuViChart, key: FreeOverviewBlockKey) {
   const fallbackContent = buildInstantFreeOverview(chart);
-  const draftBlock = splitFreeOverviewBlocks(fallbackContent).blocks[key];
+  const draft = splitFreeOverviewBlocks(fallbackContent);
+  const draftBlock = draft.blocks[key];
   const fallback = { content: draftBlock, model: "interpretation-rules-v2" };
-  if (isLlmDisabledForSmoke() || !hasExternalLlmProvider() || !draftBlock) return fallback;
+  if (isLlmDisabledForSmoke() || !hasExternalLlmProvider(READING_PROVIDER_ORDER) || !draftBlock) return fallback;
 
+  const providerChart = chartForReadingProvider(chart);
+  const providerDraft = key === "intro"
+    ? splitFreeOverviewBlocks(buildInstantFreeOverview(providerChart)).blocks.intro
+    : draftBlock;
+  const wordBudget = freeOverviewBlockBudget(key, draft);
+  const normalize = (text: string) => normalizeFreeOverviewBlockOutput(
+    key,
+    chart,
+    key === "intro" ? text.replaceAll(READING_SUBJECT, chart.input.fullName) : text,
+    draftBlock,
+    wordBudget,
+  );
   const routed = await generateWithLlmRouter({
-    prompt: buildFreeOverviewBlockPrompt(chart, key, draftBlock),
+    prompt: buildFreeOverviewBlockPrompt(providerChart, key, providerDraft, wordBudget),
     temperature: 0.42,
     maxTokens: key === "intro" ? 700 : 1200,
-    providerOrder: [...FREE_OVERVIEW_PROVIDER_ORDER],
-    thinking: "disabled",
+    providerOrder: [...READING_PROVIDER_ORDER],
+    groqModel: READING_GROQ_MODEL,
     attemptsPerProvider: 1,
     timeoutMs: key === "intro" ? 14_000 : 18_000,
-    accept: (candidate) => isCompleteFreeOverviewBlock(key, chart, normalizeFreeOverviewBlockOutput(key, chart, candidate.text, draftBlock)),
+    accept: (candidate) => isCompleteFreeOverviewBlock(key, chart, normalize(candidate.text)),
   });
 
   if (routed) {
-    const normalized = normalizeFreeOverviewBlockOutput(key, chart, routed.text, draftBlock);
+    const normalized = normalize(routed.text);
     if (isCompleteFreeOverviewBlock(key, chart, normalized)) return { content: normalized, model: routed.model };
   }
   return fallback;
@@ -914,7 +956,7 @@ export async function generateFreeOverviewBlock(chart: TuViChart, key: FreeOverv
 export async function generateFreeOverview(chart: TuViChart) {
   const fallbackContent = buildInstantFreeOverview(chart);
   const fallback = { content: fallbackContent, model: "interpretation-rules-v2" };
-  if (isLlmDisabledForSmoke() || !hasExternalLlmProvider()) return fallback;
+  if (isLlmDisabledForSmoke() || !hasExternalLlmProvider(READING_PROVIDER_ORDER)) return fallback;
 
   const llmBlocks: FreeOverviewBlockMap = {};
   const models = new Set<string>();
@@ -1289,14 +1331,13 @@ ${narrative}
 ${yearOnly ? `- Đại vận tại năm ${chart.input.viewYear}: ${compactDecadeContext(chart).current}. Đây là bối cảnh nhiều năm.\n` : ""}${chapter.key === "menh-than" ? `- Thân cư tại cung ${palaceByName(chart, "Thân")?.name || "chưa xác định"}.\n` : ""}${Array.from(new Set(notes.map(({ evidence }) => `- ${evidence}`))).join("\n")}`;
 }
 
-async function generatePaidChapter(prompt: string, maxTokens: number, type: ReadingKey) {
+async function generatePaidChapter(prompt: string, maxTokens: number) {
   const routed = await generateWithLlmRouter({
     prompt,
     maxTokens,
     temperature: 0.48,
     providerOrder: [...READING_PROVIDER_ORDER],
-    // DeepSeek's default reasoning shares this chapter's output budget with the visible prose.
-    thinking: type === "FULL" ? "disabled" : undefined,
+    groqModel: READING_GROQ_MODEL,
   });
   if (routed) return { content: routed.text, model: routed.model };
   return null;
