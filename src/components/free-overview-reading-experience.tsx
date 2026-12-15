@@ -111,7 +111,7 @@ export function FreeOverviewReadingExperience({
   const sections = parseFreeOverviewSections(content);
   const finalOffer = canCheckoutFull && (
     <section id="doc-thu-ban-chuyen-sau" className="free-overview-final-offer" aria-labelledby="free-overview-final-title"
-      data-ad-view="full_offer_bottom_viewed" data-chart-id={chartId}>
+      data-ad-view={remaining === 0 ? "full_offer_bottom_viewed" : undefined} data-chart-id={chartId}>
       <h2 id="free-overview-final-title">
         {paidPreview ? "Đọc thử bản luận giải chuyên sâu" : "Bản chuyên sâu giúp bạn xem thêm điều gì?"}
       </h2>
@@ -124,7 +124,7 @@ export function FreeOverviewReadingExperience({
       )}
       <p>Bản đầy đủ có <strong>9 chương</strong>, phân tích <strong>12 tháng</strong>, kế hoạch 30–90 ngày và <strong>3 câu hỏi</strong> với Cố vấn AI. Bạn có thể đọc lại sau khi mua.</p>
       <button type="button" className="btn btn-primary btn-large free-overview-final-cta"
-        popoverTarget={premiumReadingModalId(chartId)} data-ad-click="full_offer_bottom_clicked"
+        popoverTarget={premiumReadingModalId(chartId)} data-ad-click={remaining === 0 ? "full_offer_bottom_clicked" : undefined}
         data-chart-id={chartId} data-cta-location="free_overview_bottom">
         {remaining > 0 ? "Dùng lượt đã mua" : `Xem các gói từ ${formatVnd(FULL_READING_PACKAGES[0].amountVnd)}`} <ArrowRight size={18} aria-hidden="true" />
       </button>

@@ -89,6 +89,11 @@ describe("FreeOverviewLoader seed-first LLM refresh gate", () => {
     const restrictedHtml = renderToStaticMarkup(createElement(FreeOverviewLoader, { ...props, canCheckoutFull: false }));
     expect(restrictedHtml).not.toContain('id="doc-thu-ban-chuyen-sau"');
     expect(restrictedHtml).not.toContain(preview?.evidence);
+
+    const redemptionHtml = renderToStaticMarkup(createElement(FreeOverviewLoader, { ...props, remaining: 2 }));
+    expect(redemptionHtml).toContain("Dùng lượt đã mua");
+    expect(redemptionHtml).not.toContain("full_offer_bottom_viewed");
+    expect(redemptionHtml).not.toContain("full_offer_bottom_clicked");
   });
 
   it("places the offer after legacy Markdown when no numbered free sections are present", () => {

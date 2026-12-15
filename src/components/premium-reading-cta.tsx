@@ -23,7 +23,9 @@ type PremiumReadingCtaProps = {
 
 function focusCheckoutOnOpen(event: ToggleEvent<HTMLElement>) {
   if (event.newState !== "open") return;
-  reportFirstPartyFunnelEvent("full_checkout_open", { tool: "full_reading", placement: "full_offer_modal" });
+  if (event.currentTarget.querySelector('form[data-ad-method="payos"]')) {
+    reportFirstPartyFunnelEvent("full_checkout_open", { tool: "full_reading", placement: "full_offer_modal" });
+  }
   event.currentTarget
     .querySelector<HTMLElement>("#premium-confirm-title")
     ?.focus();
@@ -42,11 +44,13 @@ export function PremiumReadingCta({
   const sessionField = useRef<HTMLInputElement>(null);
   const [packageKey, setPackageKey] = useState(initialPackageKey);
   const activePackage = getFullReadingPackage(packageKey) ?? FULL_READING_PACKAGES[0];
+  const showingCheckout = canPay && remaining === 0;
   const modalId = premiumReadingModalId(chartId);
   useEffect(() => {
     if (openOffer && popover.current && !popover.current.matches(":popover-open")) popover.current.showPopover?.();
   }, [openOffer]);
   useEffect(() => {
+    if (!showingCheckout) return;
     const root = popover.current?.closest("main");
     if (!root) return;
 
@@ -84,7 +88,7 @@ export function PremiumReadingCta({
       visibility?.disconnect();
       mutations?.disconnect();
     };
-  }, [modalId]);
+  }, [modalId, showingCheckout]);
 
   return (
     <section
@@ -112,7 +116,7 @@ export function PremiumReadingCta({
             <Link href="/la-so" className="btn btn-ghost">Lá số của tôi</Link>
           </form>
         </>
-      ) : canPay ? (
+      ) : showingCheckout ? (
         <>
           <p>Mỗi người có một bản luận giải 9 chương. Thanh toán một lần và đọc lại bất cứ lúc nào.</p>
           <form

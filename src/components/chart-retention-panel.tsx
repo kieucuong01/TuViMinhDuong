@@ -83,7 +83,7 @@ export function ChartRetentionPanel({
           type="button"
           className="btn btn-primary chart-retention-action"
           popoverTarget={premiumReadingModalId(chartId)}
-          data-ad-click="full_offer_clicked"
+          data-ad-click={remaining === 0 ? "full_offer_clicked" : undefined}
           data-cta-location="chart_retention"
         >
           {remaining > 0 ? "Dùng lượt đã mua" : "Xem nội dung bản chuyên sâu"} <ArrowRight aria-hidden="true" size={18} />

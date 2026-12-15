@@ -48,7 +48,7 @@ export function PersonalizedReportOutline({
       className={`personal-report-outline ${unlocked ? "is-unlocked" : "is-locked"}`}
       aria-labelledby="personal-report-outline-title"
       data-chart-id={chartId}
-      {...(!unlocked && canCheckoutFull ? { "data-ad-view": "full_offer_viewed" } : {})}
+      {...(!unlocked && canCheckoutFull && remaining === 0 ? { "data-ad-view": "full_offer_viewed" } : {})}
     >
       <div className="personal-report-outline-heading">
         <div>
@@ -96,7 +96,7 @@ export function PersonalizedReportOutline({
               type="button"
               className="btn btn-primary personal-report-outline-cta"
               popoverTarget={premiumReadingModalId(chartId)}
-              data-ad-click="full_offer_clicked"
+              data-ad-click={remaining === 0 ? "full_offer_clicked" : undefined}
               data-chart-id={chartId}
               data-testid="premium-reading-cta-bottom"
             >
