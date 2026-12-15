@@ -236,7 +236,7 @@ export function offerCatalogJsonLd(catalog: {
   name: string;
   description: string;
   url: string;
-  offers: { name: string; description: string; priceCoins: number }[];
+  offers: { name: string; description: string; priceVnd: number }[];
 }) {
   return {
     "@context": "https://schema.org",
@@ -248,7 +248,7 @@ export function offerCatalogJsonLd(catalog: {
       "@type": "Offer",
       name: offer.name,
       description: offer.description,
-      price: offer.priceCoins * 1000,
+      price: offer.priceVnd,
       priceCurrency: "VND",
       availability: "https://schema.org/InStock",
       url: absoluteUrl(catalog.url),

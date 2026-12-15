@@ -1,11 +1,9 @@
 import Link from "next/link";
 import { CheckCircle2, LockKeyhole, Sparkles } from "lucide-react";
 import { premiumReadingModalId } from "@/components/premium-reading-target";
+import { formatVnd } from "@/lib/format";
+import { FULL_READING_PACKAGES } from "@/lib/full-reading-packages";
 import type { ReportOutlineItem } from "@/lib/chart-evidence";
-
-function cashLabel(priceCoins: number) {
-  return `${new Intl.NumberFormat("vi-VN").format(priceCoins * 1000)}đ`;
-}
 
 function renderOutlineItems(items: ReportOutlineItem[], offset: number, unlocked: boolean) {
   return items.map((item, index) => (
@@ -28,7 +26,7 @@ export function PersonalizedReportOutline({
   chartId,
   items,
   unlocked,
-  priceCoins,
+  remaining = 0,
   isSignedIn,
   canReadFullOverview,
   canCheckoutFull,
@@ -36,7 +34,7 @@ export function PersonalizedReportOutline({
   chartId: string;
   items: ReportOutlineItem[];
   unlocked: boolean;
-  priceCoins: number;
+  remaining?: number;
   isSignedIn: boolean;
   canReadFullOverview: boolean;
   canCheckoutFull: boolean;
@@ -50,7 +48,7 @@ export function PersonalizedReportOutline({
       className={`personal-report-outline ${unlocked ? "is-unlocked" : "is-locked"}`}
       aria-labelledby="personal-report-outline-title"
       data-chart-id={chartId}
-      {...(!unlocked ? { "data-ad-view": "full_offer_viewed" } : {})}
+      {...(!unlocked && canCheckoutFull ? { "data-ad-view": "full_offer_viewed" } : {})}
     >
       <div className="personal-report-outline-heading">
         <div>
@@ -60,7 +58,7 @@ export function PersonalizedReportOutline({
               : !isSignedIn
                 ? "Xem trước giá trị bản FULL"
                 : canReadFullOverview
-                  ? "Một lựa chọn duy nhất để đọc sâu"
+                  ? "Luận giải chuyên sâu"
                   : "Bản FULL được bảo vệ"}
           </p>
           <h2 id="personal-report-outline-title">Bản FULL 9 chương cá nhân hóa</h2>
@@ -91,7 +89,7 @@ export function PersonalizedReportOutline({
           <ul>
             <li>Đọc lại không mất thêm phí</li>
             <li>Tặng 3 câu hỏi với Cố vấn AI</li>
-            <li><strong>{cashLabel(priceCoins)} ({priceCoins} xu)</strong></li>
+            {canCheckoutFull ? <li><strong>{remaining > 0 ? `Còn ${remaining} lượt đã mua` : `Từ ${formatVnd(FULL_READING_PACKAGES[0].amountVnd)}`}</strong></li> : null}
           </ul>
           {canCheckoutFull ? (
             <button
@@ -102,8 +100,10 @@ export function PersonalizedReportOutline({
               data-chart-id={chartId}
               data-testid="premium-reading-cta-bottom"
             >
-              Mở bản FULL 9 chương — {cashLabel(priceCoins)}
+              {remaining > 0 ? "Dùng lượt đã mua" : "Xem các gói luận giải"}
             </button>
+          ) : canReadFullOverview ? (
+            <p role="status">Thanh toán đang tạm dừng. Bạn có thể xem lại sau.</p>
           ) : (
             <div role="status">
               <strong>Lá số này không thuộc tài khoản của bạn</strong>

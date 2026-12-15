@@ -28,6 +28,7 @@ const existingUser = {
   coinBalance: 30,
   passwordHash: hashPassword("secret1"),
 };
+const checkoutMagicToken = `checkout_${"a".repeat(43)}`;
 
 describe("loginOrRegister account result", () => {
   beforeEach(() => {
@@ -197,7 +198,7 @@ describe("guest checkout auth", () => {
         findUnique: vi.fn().mockResolvedValue({
           userId: existingUser.id,
           rawPayload: {
-            directReading: { token: "checkout_different-order" },
+            directReading: { token: `checkout_${"b".repeat(43)}` },
           },
         }),
       },
@@ -210,7 +211,7 @@ describe("guest checkout auth", () => {
       orderCode: string,
     ) => Promise<typeof existingUser | null>;
 
-    const user = await consumeCheckoutSession("checkout_magic-1", "999");
+    const user = await consumeCheckoutSession(checkoutMagicToken, "999");
 
     expect(tx.paymentOrder.findUnique).toHaveBeenCalledWith({
       where: { orderCode: BigInt(999) },
@@ -239,7 +240,7 @@ describe("guest checkout auth", () => {
         findUnique: vi.fn().mockResolvedValue({
           userId: existingUser.id,
           rawPayload: {
-            directReading: { token: "checkout_magic-1" },
+            directReading: { token: checkoutMagicToken },
           },
         }),
       },
@@ -252,11 +253,11 @@ describe("guest checkout auth", () => {
       orderCode: string,
     ) => Promise<typeof existingUser | null>;
 
-    const first = await consumeCheckoutSession("checkout_magic-1", "123");
-    const second = await consumeCheckoutSession("checkout_magic-1", "123");
+    const first = await consumeCheckoutSession(checkoutMagicToken, "123");
+    const second = await consumeCheckoutSession(checkoutMagicToken, "123");
 
     expect(tx.session.deleteMany).toHaveBeenCalledWith({
-      where: { id: "session-1", token: "checkout_magic-1" },
+      where: { id: "session-1", token: checkoutMagicToken },
     });
     expect(tx.session.deleteMany.mock.invocationCallOrder[0]).toBeLessThan(
       setCookie.mock.invocationCallOrder[0],
@@ -264,5 +265,15 @@ describe("guest checkout auth", () => {
     expect(first).toMatchObject({ id: existingUser.id });
     expect(second).toBeNull();
     expect(setCookie).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects stored guest recovery hashes in both magic login flows", async () => {
+    const transaction = vi.fn();
+    getDbMock.mockReturnValue({ $transaction: transaction });
+    const storedRecoveryHash = `checkout_recovery_${"a".repeat(64)}`;
+
+    await expect(signInWithMagicToken(storedRecoveryHash)).resolves.toBeNull();
+    await expect(consumeMagicSessionToken(storedRecoveryHash, "123")).resolves.toBeNull();
+    expect(transaction).not.toHaveBeenCalled();
   });
 });

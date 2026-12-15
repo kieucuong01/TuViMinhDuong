@@ -331,13 +331,12 @@ function DailyPlans({ featurePrices }: { featurePrices: FeaturePriceMap }) {
   const plans = [
     { title: "Xem nhanh", price: formatCoins(featurePrices.NHAT_VAN.priceCoins), note: "Mở riêng một ngày đang xem" },
     { title: "Theo tháng", price: formatCoins(featurePrices.NGUYET_VAN.priceCoins), note: "Mở từng tháng khi cần đọc kỹ", popular: true },
-    { title: "Luận toàn bộ", price: formatCoins(featurePrices.FULL.priceCoins), note: "Đọc sâu toàn lá số và vận năm" },
   ];
 
   return (
     <section className="fate-plans" aria-label="Gói xem ngày và tử vi">
-      <h2>Mở khóa trải nghiệm xem ngày & tử vi đầy đủ</h2>
-      <p>Truy cập từng phần theo nhu cầu, không cần mua cả báo cáo nếu bạn chỉ muốn xem một ngày hoặc một tháng.</p>
+      <h2>Xem vận theo ngày hoặc tháng</h2>
+      <p>Chọn khoảng thời gian bạn muốn đọc kỹ hơn.</p>
       <div>
         {plans.map((plan) => (
           <article key={plan.title} className={plan.popular ? "fate-plan-card popular" : "fate-plan-card"}>

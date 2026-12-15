@@ -15,7 +15,7 @@ type GoogleAnalyticsRouteGateProps = {
 
 export function GoogleAnalyticsRouteGate({ tagId, measurementId, adsId }: GoogleAnalyticsRouteGateProps) {
   const pathname = usePathname();
-  if (pathname === "/admin" || pathname.startsWith("/admin/")) return null;
+  if (pathname === "/admin" || pathname.startsWith("/admin/") || pathname === "/mo-lai-goi") return null;
 
   return (
     <>

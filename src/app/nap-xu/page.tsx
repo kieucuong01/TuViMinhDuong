@@ -29,7 +29,7 @@ export default async function CoinsPage({ searchParams }: { searchParams: Promis
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="section-heading">
           <p className="eyebrow">Nạp xu</p>
-          <h1>Mở khóa luận giải chuyên sâu</h1>
+          <h1>Nạp xu để xem từng cung và từng vận</h1>
           <p>
             1 xu = 1.000đ. Chọn gói phù hợp, thanh toán xong có thể dùng xu để mở các phần luận giải.
           </p>
@@ -74,7 +74,7 @@ export default async function CoinsPage({ searchParams }: { searchParams: Promis
         <div className="mt-8 grid gap-4 md:grid-cols-3">
           <div className="feature-card"><CreditCard size={26} /><h3>Thanh toán rõ ràng</h3><p>Giá gói và số xu nhận được hiển thị trước khi thanh toán.</p></div>
           <div className="feature-card"><ShieldCheck size={26} /><h3>Không trừ lại khi xem</h3><p>Nội dung đã mở sẽ được lưu để bạn xem lại trong tài khoản.</p></div>
-          <div className="feature-card"><Coins size={26} /><h3>Dùng đúng nhu cầu</h3><p>Bạn có thể mở toàn bộ hoặc chỉ mở từng phần như Đại vận, Nguyệt vận, Nhật vận.</p></div>
+          <div className="feature-card"><Coins size={26} /><h3>Dùng đúng nhu cầu</h3><p>Dùng xu để mở riêng từng phần như Đại vận, Nguyệt vận hoặc Nhật vận.</p></div>
         </div>
       </div>
     </main>

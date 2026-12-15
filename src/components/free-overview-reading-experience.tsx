@@ -1,6 +1,7 @@
 import { ArrowRight, ArrowUp, BriefcaseBusiness, CalendarDays, ChevronRight, CircleUserRound, Coins, HeartHandshake, House } from "lucide-react";
 import type { buildPaidReadingPreview, freeLifeTopics } from "@/lib/free-overview-engine";
-import { FEATURE_PRICES } from "@/lib/pricing";
+import { formatVnd } from "@/lib/format";
+import { FULL_READING_PACKAGES } from "@/lib/full-reading-packages";
 import { MarkdownContent } from "@/components/markdown-content";
 import { premiumReadingModalId } from "@/components/premium-reading-target";
 
@@ -79,10 +80,6 @@ function overviewExcerpt(content: string) {
   return `${sentence.slice(0, 150).replace(/\s+\S*$/u, "")}…`;
 }
 
-function cashLabel(priceCoins: number) {
-  return `${new Intl.NumberFormat("vi-VN").format(priceCoins * 1000)}đ`;
-}
-
 function splitReadingNotes(body: string) {
   const paragraphs = body.split(/\n{2,}/u).map((part) => part.trim()).filter(Boolean);
   const selfCheckIndex = paragraphs.findIndex((part) => /^(Để tự đối chiếu|Tự kiểm tra|Bạn có thể tự kiểm tra)/iu.test(cleanMarkdownText(part)));
@@ -99,7 +96,7 @@ export function FreeOverviewReadingExperience({
   fullName,
   chartId,
   canCheckoutFull,
-  priceCoins = FEATURE_PRICES.FULL.priceCoins,
+  remaining = 0,
   lifeTopics = [],
   paidPreview,
 }: {
@@ -107,12 +104,11 @@ export function FreeOverviewReadingExperience({
   fullName: string;
   chartId: string;
   canCheckoutFull: boolean;
-  priceCoins?: number;
+  remaining?: number;
   lifeTopics?: ReturnType<typeof freeLifeTopics>;
   paidPreview?: ReturnType<typeof buildPaidReadingPreview>;
 }) {
   const sections = parseFreeOverviewSections(content);
-  const formattedPrice = cashLabel(priceCoins);
   const finalOffer = canCheckoutFull && (
     <section id="doc-thu-ban-chuyen-sau" className="free-overview-final-offer" aria-labelledby="free-overview-final-title"
       data-ad-view="full_offer_bottom_viewed" data-chart-id={chartId}>
@@ -130,7 +126,7 @@ export function FreeOverviewReadingExperience({
       <button type="button" className="btn btn-primary btn-large free-overview-final-cta"
         popoverTarget={premiumReadingModalId(chartId)} data-ad-click="full_offer_bottom_clicked"
         data-chart-id={chartId} data-cta-location="free_overview_bottom">
-        Xem bản chuyên sâu — {formattedPrice} <ArrowRight size={18} aria-hidden="true" />
+        {remaining > 0 ? "Dùng lượt đã mua" : `Xem các gói từ ${formatVnd(FULL_READING_PACKAGES[0].amountVnd)}`} <ArrowRight size={18} aria-hidden="true" />
       </button>
     </section>
   );

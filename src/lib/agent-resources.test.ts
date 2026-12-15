@@ -38,11 +38,10 @@ describe("public agent resources", () => {
     });
 
     expect(resource.coin).toEqual({ unit: "xu", vndPerCoin: 1000 });
-    expect(resource.readings).toContainEqual({
-      key: "FULL",
-      label: "Luận giải toàn bộ",
-      priceCoins: 199,
-    });
+    expect(resource.readings).not.toContainEqual(expect.objectContaining({ key: "FULL" }));
+    expect(resource.fullReadingPackages.map(pack => [pack.slots, pack.amountVnd])).toEqual([
+      [1, 199_000], [3, 499_000], [6, 799_000],
+    ]);
     expect(resource.packages).toEqual(COIN_PACKAGES);
     expect(resource.confirmationUrl).toMatch(/\/pricing$/);
   });

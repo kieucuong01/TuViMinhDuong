@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BookOpenText, CalendarRange, Compass, Layers3, ShieldCheck } from "lucide-react";
 import { ChartBoard, MobileChartReader } from "@/components/chart-board";
-import { getAnyCompletedReading, getCachedReading, getChart, getFeaturePrices, getFreeOverviewStatus, getOperationSettings, getReadingById, getUserBalance } from "@/lib/data";
+import { getAnyCompletedReading, getCachedReading, getChart, getFeaturePrices, getFreeOverviewStatus, getOperationSettings, getReadingById, getReadingJobByScope } from "@/lib/data";
 import { getCurrentUser, isCheckoutGuestUser, type SessionUser } from "@/lib/auth";
 import { FeedbackActions } from "@/components/feedback-actions";
 import { PromptChips } from "@/components/prompt-chips";
@@ -21,7 +21,8 @@ import { ChartRetentionPanel } from "@/components/chart-retention-panel";
 import { PaywallPopup } from "@/components/paywall-popup";
 import { FreeOverviewLoader } from "@/components/free-overview-loader";
 import { buildPaidReadingPreview, freeLifeTopics } from "@/lib/free-overview-engine";
-import { FEATURE_PRICES } from "@/lib/pricing";
+import { getFullReadingPackage } from "@/lib/full-reading-packages";
+import { getFullReadingPackageRemaining } from "@/lib/full-reading-entitlements";
 import { QuanChartLink } from "@/components/quan-chart-link";
 import { ReadingHashScrollRestorer } from "@/components/reading-detail-cta";
 import { MarkdownContent } from "@/components/markdown-content";
@@ -49,10 +50,12 @@ const readingLabels = {
 
 function checkoutNotice(checkout?: string, status?: string) {
   if (status === "cancelled") return "Thanh toán đã được hủy. Lá số của bạn vẫn được giữ nguyên và bạn có thể thử lại khi sẵn sàng.";
-  if (checkout === "pending") return "PayOS chưa xác nhận giao dịch. Hệ thống chưa mở bản FULL và không trừ xu của bạn.";
-  if (checkout === "disabled") return "Thanh toán bản FULL hiện đang tạm dừng. Bạn có thể quay lại lá số và thử lại sau.";
-  if (checkout === "email-invalid") return "Email chưa hợp lệ. Vui lòng mở lại bản FULL và kiểm tra email trước khi thanh toán.";
-  if (checkout) return "Chưa thể mở thanh toán cho lá số này. Không có khoản xu nào bị trừ; bạn có thể tải lại trang rồi thử lại.";
+  if (checkout === "pending") return "PayOS chưa xác nhận giao dịch. Lá số sẽ được mở sau khi thanh toán được xác nhận.";
+  if (checkout === "disabled") return "Thanh toán đang tạm dừng. Bạn có thể quay lại lá số và thử sau.";
+  if (checkout === "email-invalid") return "Email chưa hợp lệ. Vui lòng kiểm tra email trước khi thanh toán.";
+  if (checkout === "package-empty") return "Bạn đã dùng hết số lượt luận giải. Bạn có thể chọn một gói mới.";
+  if (checkout === "retry-unavailable") return "Chưa thể tạo lại bản luận giải. Vui lòng thử lại sau.";
+  if (checkout) return "Chưa thể mở luận giải cho lá số này. Bạn có thể tải lại trang rồi thử lại.";
   return "";
 }
 
@@ -148,7 +151,7 @@ export default async function ChartPage({
   const canReadFullOverview = Boolean(user && (user.role === "ADMIN" || record.userId === user.id));
   const paidFeaturesVisible = operationSettings.paidReadingsEnabled || user?.role === "ADMIN";
   const requiresCheckoutEmail = !user || isCheckoutGuestUser(user);
-  const canCheckoutFull = Boolean(
+  const canManageFull = Boolean(
     paidFeaturesVisible
     && (
       user?.role === "ADMIN"
@@ -162,19 +165,25 @@ export default async function ChartPage({
   const activeView: FateView = visibleViews.includes(query.view as FateView) ? (query.view as FateView) : "la-so";
   const isScopedReadingView = ["nam-2026", "tai-loc", "luan-cung", "dai-van", "tieu-van", "nguyet-van", "nhat-van"].includes(activeView);
 
-  const [featurePrices, selectedReadingCandidate, viewerFullReading, coinBalance] = await Promise.all([
+  const [featurePrices, selectedReadingCandidate, viewerFullReading, fullJob, remaining] = await Promise.all([
     paidFeaturesVisible ? getFeaturePrices() : Promise.resolve(null),
     canReadFullOverview && user && query.reading && !isScopedReadingView
       ? getReadingById(user.id, query.reading)
       : Promise.resolve(null),
     canReadFullOverview && user ? getViewerFullReading(user, id) : Promise.resolve(null),
-    canReadFullOverview && user ? getUserBalance(user) : Promise.resolve(0),
+    canManageFull && user && !isScopedReadingView ? getReadingJobByScope(user.id, id, "FULL", "all") : Promise.resolve(null),
+    canManageFull && user && !isScopedReadingView ? getFullReadingPackageRemaining(user.id) : Promise.resolve(0),
   ]);
   const selectedReading = selectedReadingCandidate?.chartId === id ? selectedReadingCandidate : null;
   const fullReading = isScopedReadingView ? null : viewerFullReading;
   const activeReading = selectedReading || fullReading;
   const hasAdvancedReading = Boolean(fullReading);
-  const canShowPaidPreview = canCheckoutFull && !viewerFullReading;
+  const hasPaidFullJob = Boolean(fullJob?.promptMeta && typeof fullJob.promptMeta === "object" && "paymentOrderId" in fullJob.promptMeta);
+  const existingFullJob = !viewerFullReading && fullJob && (fullJob.status === "PENDING" || (fullJob.status === "FAILED" && hasPaidFullJob)) ? fullJob : null;
+  const canPay = canManageFull && operationSettings.paymentsEnabled;
+  const canCheckoutFull = canManageFull && (canPay || remaining > 0) && !existingFullJob && !viewerFullReading;
+  const canShowPaidPreview = canCheckoutFull;
+  const initialPackageKey = query.offer ? getFullReadingPackage(query.offer)?.key : undefined;
   const assistantFullReading = viewerFullReading;
   const assistantHistory = user && assistantFullReading ? await listAssistantQuestions(user.id, id) : [];
   const assistantRemaining = Math.max(0, 3 - assistantHistory.length);
@@ -285,7 +294,7 @@ export default async function ChartPage({
                 isSignedIn={Boolean(user)}
                 canReadFullOverview={canReadFullOverview}
                 canCheckoutFull={canShowPaidPreview}
-                priceCoins={featurePrices?.FULL.priceCoins ?? FEATURE_PRICES.FULL.priceCoins}
+                remaining={remaining}
                 paidPreview={canShowPaidPreview ? buildPaidReadingPreview(record.chart) : null}
               />
             </>
@@ -293,27 +302,37 @@ export default async function ChartPage({
         </section>
 
         {query.created === "1" ? <div className="mt-5"><AiDiscoverySurvey chartId={id} /></div> : null}
-        <ChartRetentionPanel
+        {existingFullJob ? (
+          <section className="panel mt-6" aria-labelledby="existing-full-job-title">
+            <h2 id="existing-full-job-title" className="text-xl font-black">
+              {existingFullJob.status === "PENDING" ? "Bản luận giải đang được tạo" : "Bản luận giải cần tạo lại"}
+            </h2>
+            <Link href={`/la-so/${id}/nang-cao?reading=${encodeURIComponent(existingFullJob.id)}`} className="btn btn-primary mt-4">
+              {existingFullJob.status === "PENDING" ? "Xem tiến độ" : "Mở bản luận giải để thử lại"}
+            </Link>
+          </section>
+        ) : <ChartRetentionPanel
           chartId={id}
           isSignedIn={Boolean(user)}
           canCheckoutFull={canCheckoutFull}
           hasAdvancedReading={hasAdvancedReading}
           advancedReadingId={viewerFullReading?.id}
-        />
+          remaining={remaining}
+        />}
 
         {paidFeaturesVisible ? (
           <>
-            <PersonalizedReportOutline
+            {!existingFullJob ? <PersonalizedReportOutline
               chartId={id}
               items={reportOutline}
               unlocked={hasAdvancedReading}
-              priceCoins={featurePrices?.FULL.priceCoins ?? 199}
+              remaining={remaining}
               isSignedIn={Boolean(user)}
               canReadFullOverview={canReadFullOverview}
               canCheckoutFull={canCheckoutFull}
-            />
+            /> : null}
             {canReadFullOverview && featurePrices ? <ReadingTabs chartId={id} chart={record.chart} featurePrices={featurePrices} /> : null}
-            {canCheckoutFull && featurePrices ? <PremiumReadingCta chartId={id} fullName={record.chart.input.fullName} hasAdvancedReading={hasAdvancedReading} fullPriceCoins={featurePrices.FULL.priceCoins} coinBalance={coinBalance} requiresCheckoutEmail={requiresCheckoutEmail} openQuanOffer={query.offer === "quan-payos"} /> : null}
+            {canCheckoutFull ? <PremiumReadingCta chartId={id} fullName={record.chart.input.fullName} requiresCheckoutEmail={requiresCheckoutEmail} canPay={canPay} remaining={remaining} initialPackageKey={initialPackageKey} openOffer={!paymentNotice && (query.offer === "quan-payos" || Boolean(initialPackageKey))} /> : null}
           </>
         ) : null}
         </>

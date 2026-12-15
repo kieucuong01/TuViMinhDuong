@@ -1,4 +1,5 @@
 import { APP_NAME, APP_URL } from "@/lib/env";
+import { FULL_READING_PACKAGES } from "@/lib/full-reading-packages";
 import {
   FEATURE_PRICE_KEYS,
   type FeaturePriceMap,
@@ -77,7 +78,8 @@ export function buildAgentPricingResource({
       unit: "xu",
       vndPerCoin: 1000,
     },
-    readings: FEATURE_PRICE_KEYS.map((key) => ({
+    fullReadingPackages: FULL_READING_PACKAGES,
+    readings: FEATURE_PRICE_KEYS.filter(key => key !== "FULL").map((key) => ({
       key,
       label: featurePrices[key].label,
       priceCoins: featurePrices[key].priceCoins,

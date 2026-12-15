@@ -76,6 +76,12 @@ export async function GET(request: Request) {
   if (!settlement || !("readingId" in settlement)) {
     return chartRedirect(metadata.chartId, { checkout: "error" });
   }
+  if (!settlement.readingId) {
+    const history = appUrl("/la-so?checkout=package-ready");
+    history.searchParams.set("status", "success");
+    history.searchParams.set("orderCode", orderCode);
+    return NextResponse.redirect(history);
+  }
 
   const advanced = appUrl(`/la-so/${metadata.chartId}/nang-cao`);
   advanced.searchParams.set("reading", settlement.readingId);

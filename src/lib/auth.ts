@@ -122,7 +122,7 @@ export async function consumeMagicSessionToken(
   orderCode: string,
 ): Promise<SessionUser | null> {
   const db = getDb();
-  if (!db || !token.startsWith("checkout_") || !/^\d+$/.test(orderCode)) return null;
+  if (!db || !/^checkout_[A-Za-z0-9_-]{43}$/.test(token) || !/^\d+$/.test(orderCode)) return null;
 
   const user = await db.$transaction(async (tx) => {
     const session = await tx.session.findUnique({

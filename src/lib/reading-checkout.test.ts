@@ -131,12 +131,43 @@ describe("full reading checkout orchestration", () => {
     expect(external.paymentCreate).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({
         userId: user.id,
-        amountVnd: 99000,
+        amountVnd: 199000,
         rawPayload: expect.objectContaining({
           directReading: expect.objectContaining({ chartId: "chart-1", checkoutEmail: user.email }),
         }),
       }),
     }));
+  });
+
+  it.each([["family", 499_000, 3], ["group", 799_000, 6]])(
+    "uses the server price and number of reports for %s",
+    async (packageKey, amountVnd, readingPackageSize) => {
+      const { runFullReadingCheckout } = await import("@/lib/reading-checkout");
+      const deps = fullDeps();
+      await expect(runFullReadingCheckout(deps as never, { ...fullInput, packageKey } as never))
+        .resolves.toMatchObject({ status: "external" });
+      expect(deps.createPayOSCustomCheckout).toHaveBeenCalledWith(expect.objectContaining({ amountVnd }));
+      expect(deps.paymentCreate).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ amountVnd, readingPackageSize, coins: 0 }),
+      }));
+    },
+  );
+
+  it("allows a checkout guest to buy a package and does not issue packages in demo mode", async () => {
+    const { runFullReadingCheckout } = await import("@/lib/reading-checkout");
+    const deps = fullDeps();
+    await expect(runFullReadingCheckout(deps as never, {
+      ...fullInput, packageKey: "family", requiresCheckoutEmail: true, getReturnToken: async () => "guest-token",
+    } as never)).resolves.toMatchObject({ status: "external" });
+    expect(deps.createPayOSCustomCheckout).toHaveBeenCalledWith(expect.objectContaining({
+      amountVnd: 499_000,
+      returnPath: "/api/payments/payos/full-return?token=guest-token",
+    }));
+
+    const demo = fullDeps({ createPayOSCustomCheckout: vi.fn(async () => ({ raw: { mode: "demo" } })) });
+    await expect(runFullReadingCheckout(demo as never, { ...fullInput, packageKey: "family" } as never))
+      .resolves.toMatchObject({ status: "error" });
+    expect(demo.paymentCreate).not.toHaveBeenCalled();
   });
 
   it("keeps the device and product with the PayOS order for settlement", async () => {

@@ -20,16 +20,23 @@ test.describe("core smoke flows", () => {
     const { id } = await createSmokeChart(page, `Guest Checkout ${Date.now()}`);
 
     const preview = page.getByRole("region", { name: "Đọc thử bản luận giải chuyên sâu" });
-    const premiumCta = preview.getByRole("button", { name: /199\.000đ/ });
+    const premiumCta = preview.getByRole("button", { name: /199\.000/ });
     await expect(preview.getByText("Căn cứ từ lá số")).toBeVisible();
     await expect(premiumCta).toBeVisible();
     await premiumCta.scrollIntoViewIfNeeded();
     await expect.poll(() => purchaseSteps).toContain("full_offer_view");
     await premiumCta.click();
 
-    await expect(page.getByTestId("premium-reading-confirm-modal")).toBeVisible();
+    const modal = page.getByTestId("premium-reading-confirm-modal");
+    await expect(modal).toBeVisible();
     await expect.poll(() => purchaseSteps).toEqual(expect.arrayContaining(["full_offer_click", "full_checkout_open"]));
-    await page.getByTestId("premium-reading-confirm-modal").getByRole("textbox", { name: "Email đối soát giao dịch" }).fill(`guest-${Date.now()}@example.com`);
+    await modal.getByRole("radio", { name: /Gia đình/ }).check();
+    await expect(modal.getByText(/2 lượt còn lại/)).toBeVisible();
+    await modal.getByRole("radio", { name: /Nhóm/ }).check();
+    await expect(modal.getByText(/5 lượt còn lại/)).toBeVisible();
+    await expect(modal.getByRole("textbox", { name: /Email giao dịch/ })).toBeVisible();
+    await modal.getByRole("radio", { name: /Cá nhân/ }).check();
+    await modal.getByRole("textbox", { name: /Email giao dịch/ }).fill(`guest-${Date.now()}@example.com`);
     await page.getByTestId("premium-reading-confirm-submit").click();
 
     await expect.poll(() => purchaseSteps).toContain("full_checkout_submit");

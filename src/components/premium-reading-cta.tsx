@@ -1,49 +1,51 @@
 "use client";
 
 import { Sparkles, X } from "lucide-react";
-import { useEffect, useRef, type ToggleEvent } from "react";
-import { checkoutFullReadingAction, requestReadingAction } from "@/app/actions";
+import Link from "next/link";
+import { useEffect, useRef, useState, type ToggleEvent } from "react";
+import { checkoutFullReadingAction } from "@/app/actions";
+import { useFullReadingPackageAction } from "@/app/full-reading-package-actions";
 import { LoadingSubmitButton } from "@/components/loading-submit-button";
 import { premiumReadingModalId } from "@/components/premium-reading-target";
 import { getClientFunnelSessionId, reportFirstPartyFunnelEvent } from "@/lib/first-party-funnel-client";
+import { formatVnd } from "@/lib/format";
+import { FULL_READING_PACKAGES, getFullReadingPackage, type FullReadingPackage } from "@/lib/full-reading-packages";
 
 type PremiumReadingCtaProps = {
   chartId: string;
   fullName: string;
-  hasAdvancedReading: boolean;
-  fullPriceCoins: number;
-  coinBalance: number;
   requiresCheckoutEmail: boolean;
-  openQuanOffer?: boolean;
+  canPay: boolean;
+  remaining?: number;
+  initialPackageKey?: FullReadingPackage["key"];
+  openOffer?: boolean;
 };
-
-function cashLabel(priceCoins: number) {
-  return `${new Intl.NumberFormat("vi-VN").format(priceCoins * 1000)}đ`;
-}
 
 function focusCheckoutOnOpen(event: ToggleEvent<HTMLElement>) {
   if (event.newState !== "open") return;
   reportFirstPartyFunnelEvent("full_checkout_open", { tool: "full_reading", placement: "full_offer_modal" });
   event.currentTarget
-    .querySelector<HTMLElement>('[name="email"], [data-testid="premium-reading-confirm-submit"]')
+    .querySelector<HTMLElement>("#premium-confirm-title")
     ?.focus();
 }
 
 export function PremiumReadingCta({
   chartId,
   fullName,
-  hasAdvancedReading,
-  fullPriceCoins,
-  coinBalance,
   requiresCheckoutEmail,
-  openQuanOffer = false,
+  canPay,
+  remaining = 0,
+  initialPackageKey = "personal",
+  openOffer = false,
 }: PremiumReadingCtaProps) {
   const popover = useRef<HTMLElement>(null);
   const sessionField = useRef<HTMLInputElement>(null);
+  const [packageKey, setPackageKey] = useState(initialPackageKey);
+  const activePackage = getFullReadingPackage(packageKey) ?? FULL_READING_PACKAGES[0];
   const modalId = premiumReadingModalId(chartId);
   useEffect(() => {
-    if (openQuanOffer && popover.current && !popover.current.matches(":popover-open")) popover.current.showPopover?.();
-  }, [openQuanOffer]);
+    if (openOffer && popover.current && !popover.current.matches(":popover-open")) popover.current.showPopover?.();
+  }, [openOffer]);
   useEffect(() => {
     const root = popover.current?.closest("main");
     if (!root) return;
@@ -82,9 +84,7 @@ export function PremiumReadingCta({
       visibility?.disconnect();
       mutations?.disconnect();
     };
-  }, [modalId, hasAdvancedReading]);
-  if (hasAdvancedReading) return null;
-  const hasEnoughCoins = coinBalance >= fullPriceCoins;
+  }, [modalId]);
 
   return (
     <section
@@ -100,16 +100,22 @@ export function PremiumReadingCta({
         <X size={18} />
       </button>
       <span className="premium-confirm-icon" aria-hidden="true"><Sparkles size={26} /></span>
-      <p className="eyebrow">Bản FULL 9 chương cá nhân hóa</p>
-      <h2 id="premium-confirm-title">{requiresCheckoutEmail ? "Nhập email để thanh toán" : openQuanOffer ? "Thanh toán qua PayOS" : "Chọn cách thanh toán"}</h2>
-      <p>Lá số của <strong>{fullName}</strong> sẽ được lưu để bạn đọc lại không mất thêm phí.</p>
-
-      <div className="premium-confirm-price">
-        <span>Giá trọn gói</span>
-        <strong>{cashLabel(fullPriceCoins)}{!openQuanOffer && ` (${fullPriceCoins} xu)`}</strong>
-      </div>
-
-      <form
+      <h2 id="premium-confirm-title" tabIndex={-1}>{remaining > 0 ? "Dùng lượt luận giải đã mua" : "Chọn gói luận giải"}</h2>
+      {remaining > 0 ? (
+        <>
+          <p>Bạn còn <strong>{remaining} lượt luận giải</strong>. Dùng một lượt để mở bản luận giải 9 chương của <strong>{fullName}</strong>.</p>
+          <form action={useFullReadingPackageAction} className="premium-confirm-actions">
+            <input type="hidden" name="chartId" value={chartId} />
+            <LoadingSubmitButton className="btn btn-primary" loadingText="Đang mở luận giải...">
+              Dùng 1 lượt cho lá số này
+            </LoadingSubmitButton>
+            <Link href="/la-so" className="btn btn-ghost">Lá số của tôi</Link>
+          </form>
+        </>
+      ) : canPay ? (
+        <>
+          <p>Mỗi người có một bản luận giải 9 chương. Thanh toán một lần và đọc lại bất cứ lúc nào.</p>
+          <form
         action={checkoutFullReadingAction}
         onSubmit={() => {
           if (sessionField.current) sessionField.current.value = getClientFunnelSessionId();
@@ -124,10 +130,23 @@ export function PremiumReadingCta({
       >
         <input type="hidden" name="chartId" value={chartId} />
         <input ref={sessionField} type="hidden" name="funnel_session_id" />
-        {openQuanOffer && <input type="hidden" name="payosOnly" value="1" />}
+        <fieldset className="full-reading-package-options">
+          <legend className="sr-only">Gói luận giải</legend>
+          {FULL_READING_PACKAGES.map((pack) => (
+            <label className="full-reading-package-choice" key={pack.key}>
+              <input type="radio" name="packageKey" value={pack.key} checked={packageKey === pack.key} onChange={() => setPackageKey(pack.key)} />
+              <span><strong>{pack.label}</strong><small>{pack.slots} bản luận giải</small></span>
+              <strong className="full-reading-package-amount">{formatVnd(pack.amountVnd)}</strong>
+            </label>
+          ))}
+        </fieldset>
+        <p className="premium-confirm-package-note" aria-live="polite">
+          Bản đầu tiên dành cho <strong>{fullName}</strong>.
+          {activePackage.slots > 1 ? <> {activePackage.slots - 1} lượt còn lại sẽ có trong <Link href="/la-so">Lá số của tôi</Link>.</> : null}
+        </p>
         {requiresCheckoutEmail ? (
           <label className="premium-confirm-email">
-            <span>Email đối soát giao dịch</span>
+            <span>Email giao dịch</span>
             <input
               name="email"
               type="email"
@@ -138,30 +157,16 @@ export function PremiumReadingCta({
             <small>Dùng để đối soát và hỗ trợ khôi phục giao dịch.</small>
           </label>
         ) : null}
+        <div className="premium-confirm-price" aria-live="polite">
+          <span>Tổng thanh toán</span>
+          <strong>{formatVnd(activePackage.amountVnd)}</strong>
+        </div>
         <LoadingSubmitButton className="btn btn-primary" loadingText="Đang mở PayOS..." data-testid="premium-reading-confirm-submit">
-          Thanh toán PayOS — {cashLabel(fullPriceCoins)}
+          Thanh toán qua PayOS
         </LoadingSubmitButton>
       </form>
-
-      {!openQuanOffer && !requiresCheckoutEmail && hasEnoughCoins ? (
-        <form
-          action={requestReadingAction}
-          className="premium-confirm-actions premium-confirm-coin-action"
-          data-ad-event="begin_checkout"
-          data-ad-method="coins"
-          data-chart-id={chartId}
-          data-ad-placement="full_offer_modal_coins"
-          data-loading-message="Đang dùng xu..."
-        >
-          <input type="hidden" name="chartId" value={chartId} />
-          <input type="hidden" name="type" value="FULL" />
-          <input type="hidden" name="scopeKey" value="all" />
-          <input type="hidden" name="next" value={`/la-so/${chartId}`} />
-          <LoadingSubmitButton className="btn btn-ghost" loadingText="Đang dùng xu...">
-            Dùng {fullPriceCoins} xu hiện có
-          </LoadingSubmitButton>
-        </form>
-      ) : null}
+        </>
+      ) : <p>Thanh toán đang tạm dừng. Bạn có thể quay lại lá số và thử sau.</p>}
     </section>
   );
 }

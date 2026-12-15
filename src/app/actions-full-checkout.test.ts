@@ -17,8 +17,8 @@ describe("direct FULL checkout action contract", () => {
     expect(checkout).toContain("getCurrentUser()");
     expect(checkout).toContain("getOperationSettings()");
     expect(checkout).toContain("record.userId !== user.id");
-    expect(orchestration).toContain('deps.getFeaturePrice("FULL")');
-    expect(orchestration).toContain("const amountVnd = price.priceCoins * 1000");
+    expect(checkout).toContain("getFullReadingPackage");
+    expect(orchestration).toContain("const amountVnd = pack.amountVnd");
     expect(`${checkout}\n${orchestration}`).not.toContain('formData.get("amount');
     expect(`${checkout}\n${orchestration}`).not.toContain('formData.get("price');
   });

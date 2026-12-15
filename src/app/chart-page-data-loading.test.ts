@@ -15,7 +15,7 @@ describe("chart page data loading", () => {
 
   it("resolves guarded independent viewer reads in one batch", () => {
     expect(pageSource).toMatch(
-      /const \[featurePrices, selectedReadingCandidate, viewerFullReading, coinBalance\] = await Promise\.all\(\[[\s\S]*paidFeaturesVisible \? getFeaturePrices\(\) : Promise\.resolve\(null\),[\s\S]*canReadFullOverview && user && query\.reading && !isScopedReadingView[\s\S]*getReadingById\(user\.id, query\.reading\)[\s\S]*canReadFullOverview && user \? getViewerFullReading\(user, id\) : Promise\.resolve\(null\),[\s\S]*canReadFullOverview && user \? getUserBalance\(user\) : Promise\.resolve\(0\),[\s\S]*\]\);/,
+      /const \[featurePrices, selectedReadingCandidate, viewerFullReading, fullJob, remaining\] = await Promise\.all\(\[[\s\S]*paidFeaturesVisible \? getFeaturePrices\(\) : Promise\.resolve\(null\),[\s\S]*canReadFullOverview && user && query\.reading && !isScopedReadingView[\s\S]*getReadingById\(user\.id, query\.reading\)[\s\S]*canReadFullOverview && user \? getViewerFullReading\(user, id\) : Promise\.resolve\(null\),[\s\S]*canManageFull && user && !isScopedReadingView \? getReadingJobByScope\([\s\S]*canManageFull && user && !isScopedReadingView \? getFullReadingPackageRemaining\(user\.id\) : Promise\.resolve\(0\),[\s\S]*\]\);/,
     );
   });
 
@@ -31,7 +31,7 @@ describe("chart page data loading", () => {
   });
 
   it("waits for assistant history only after the single viewer FULL reading resolves", () => {
-    const batchIndex = pageSource.indexOf("const [featurePrices, selectedReadingCandidate, viewerFullReading, coinBalance]");
+    const batchIndex = pageSource.indexOf("const [featurePrices, selectedReadingCandidate, viewerFullReading, fullJob, remaining]");
     const historyIndex = pageSource.indexOf("const assistantHistory = user && assistantFullReading");
 
     expect(batchIndex).toBeGreaterThan(-1);

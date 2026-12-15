@@ -6,6 +6,7 @@ import { COIN_PACKAGES } from "@/lib/pricing";
 import type { SessionUser } from "@/lib/auth";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { recordFunnelEventBestEffort, storedPaymentFunnelAttribution } from "@/lib/funnel-events";
+import { lockFullReadingPurchases, lockOwnedFullReadingChart, recordInitialFullReadingPackageUse, redeemFullReadingPackage } from "@/lib/full-reading-entitlements";
 
 function checksumKey() {
   return process.env.PAYOS_CHECKSUM_KEY || "demo";
@@ -198,6 +199,11 @@ export function paidReadingOrderPayload(rawPayload: unknown): PaidReadingOrderPa
   return null;
 }
 
+function readingPaymentOrderId(value: unknown) {
+  if (!value || typeof value !== "object" || !("paymentOrderId" in value)) return null;
+  return typeof value.paymentOrderId === "string" && value.paymentOrderId ? value.paymentOrderId : null;
+}
+
 export async function completePaidReadingOrder(
   db: PrismaClient,
   order: TopupPaymentOrder,
@@ -205,6 +211,7 @@ export async function completePaidReadingOrder(
   paidAt = new Date(),
 ) {
   return db.$transaction(async (tx) => {
+    await lockFullReadingPurchases(tx, order.userId);
     const fresh = await tx.paymentOrder.findUnique({
       where: { id: order.id },
       select: {
@@ -216,9 +223,10 @@ export async function completePaidReadingOrder(
         status: true,
         paidAt: true,
         rawPayload: true,
+        readingPackageSize: true,
       },
     });
-    if (!fresh) return null;
+    if (!fresh || fresh.userId !== order.userId) return null;
 
     const metadata = paidReadingOrderPayload(fresh.rawPayload ?? order.rawPayload);
     if (!metadata) return null;
@@ -236,6 +244,19 @@ export async function completePaidReadingOrder(
       },
     });
 
+    const settlement = {
+      orderId: fresh.id,
+      userId: fresh.userId,
+      status: "PAID" as const,
+      amountVnd: fresh.amountVnd,
+      coins: fresh.coins,
+      paidAt: fresh.paidAt || paidAt,
+      purchaseType: "direct_full" as const,
+    };
+    if (fresh.readingPackageSize && !await lockOwnedFullReadingChart(tx, fresh.userId, metadata.chartId)) {
+      return { ...settlement, chartId: undefined, readingId: null };
+    }
+
     const uniqueReading = {
       userId_chartId_type_scopeKey: {
         userId: fresh.userId,
@@ -245,6 +266,8 @@ export async function completePaidReadingOrder(
       },
     };
     let reading = await tx.reading.findUnique({ where: uniqueReading });
+    const previousPayment = readingPaymentOrderId(reading?.promptMeta);
+    let usedThisOrder = previousPayment === fresh.id;
     if (!reading) {
       reading = await tx.reading.create({
         data: {
@@ -263,7 +286,9 @@ export async function completePaidReadingOrder(
           },
         },
       });
-    } else if (reading.status === "FAILED" || reading.status === "REFUNDED") {
+      usedThisOrder = true;
+    } else if ((reading.status === "FAILED" || reading.status === "REFUNDED") &&
+      (!fresh.readingPackageSize || !previousPayment || previousPayment === fresh.id || reading.status === "REFUNDED")) {
       const previousPromptMeta =
         reading.promptMeta && typeof reading.promptMeta === "object" && !Array.isArray(reading.promptMeta)
           ? (reading.promptMeta as Record<string, unknown>)
@@ -284,20 +309,20 @@ export async function completePaidReadingOrder(
           },
         },
       });
+      usedThisOrder = true;
     }
 
+    if (fresh.readingPackageSize && usedThisOrder) {
+      await recordInitialFullReadingPackageUse(tx, {
+        userId: fresh.userId, chartId: metadata.chartId, paymentOrderId: fresh.id,
+      });
+    }
     return {
-      orderId: fresh.id,
-      userId: fresh.userId,
-      status: "PAID" as const,
-      amountVnd: fresh.amountVnd,
-      coins: fresh.coins,
-      paidAt: fresh.paidAt || paidAt,
+      ...settlement,
       readingId: reading.id,
       chartId: metadata.chartId,
-      purchaseType: "direct_full" as const,
     };
-  });
+  }, { isolationLevel: "ReadCommitted" });
 }
 
 type PaidFullReadingRetryCandidate = {
@@ -324,11 +349,8 @@ export async function retryPaidFullReading(
     reading.scopeKey !== "all"
   ) return null;
 
-  const promptMeta = reading.promptMeta;
-  const paymentOrderId = promptMeta && typeof promptMeta === "object" && !Array.isArray(promptMeta)
-    ? (promptMeta as Record<string, unknown>).paymentOrderId
-    : null;
-  if (typeof paymentOrderId !== "string" || !paymentOrderId) return null;
+  const paymentOrderId = readingPaymentOrderId(reading.promptMeta);
+  if (!paymentOrderId) return null;
 
   const order = await db.paymentOrder.findFirst({
     where: { id: paymentOrderId, userId, status: "PAID", paidAt: { not: null } },
@@ -336,7 +358,12 @@ export async function retryPaidFullReading(
   if (!order || order.userId !== userId || order.status !== "PAID" || !order.paidAt) return null;
 
   const metadata = paidReadingOrderPayload(order.rawPayload);
-  if (!metadata || metadata.chartId !== chartId || metadata.type !== "FULL" || metadata.scopeKey !== "all") return null;
+  if (!metadata) return null;
+  if (order.readingPackageSize) {
+    const retry = await redeemFullReadingPackage(userId, chartId, { existingUseOnly: true });
+    return retry.status === "opened" && retry.readingId === reading.id ? retry : null;
+  }
+  if (metadata.chartId !== chartId) return null;
 
   const settled = await completePaidReadingOrder(db, order, order.rawPayload);
   return settled?.readingId === reading.id ? settled : null;

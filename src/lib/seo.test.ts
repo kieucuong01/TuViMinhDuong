@@ -115,10 +115,10 @@ describe("Structured data", () => {
   it("describes visible pricing offers with an OfferCatalog", () => {
     const catalog = offerCatalogJsonLd({
       name: "Bảng giá luận giải tử vi",
-      description: "Các phần luận giải có thể mở bằng xu trên Lá số tinh hoa.",
+      description: "Chọn gói luận giải tử vi cho 1 hoặc nhiều người.",
       url: "/pricing",
       offers: [
-        { name: "Luận giải toàn bộ", description: "Tổng quan, 12 cung và vận hạn.", priceCoins: 199 },
+        { name: "Gia đình", description: "3 bản luận giải riêng.", priceVnd: 499000 },
       ],
     });
 
@@ -129,8 +129,8 @@ describe("Structured data", () => {
       itemListElement: [
         {
           "@type": "Offer",
-          name: "Luận giải toàn bộ",
-          price: 199000,
+          name: "Gia đình",
+          price: 499000,
           priceCurrency: "VND",
         },
       ],

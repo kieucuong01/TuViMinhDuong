@@ -12,13 +12,12 @@ export async function GET() {
   ]);
   const commercialEnabled =
     operationSettings.paymentsEnabled
-    && operationSettings.coinTopupEnabled
     && operationSettings.paidReadingsEnabled;
 
   return Response.json(
     buildAgentPricingResource({
       featurePrices,
-      coinPackages: COIN_PACKAGES,
+      coinPackages: operationSettings.coinTopupEnabled ? COIN_PACKAGES : [],
       commercialEnabled,
     }),
     {

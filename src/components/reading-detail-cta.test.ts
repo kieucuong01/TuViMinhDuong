@@ -58,10 +58,9 @@ describe("reading detail CTA flow", () => {
     expect(loaderSource).toContain("Bạn có thể dùng email hoặc Google.");
   });
 
-  it("keeps PayOS primary and the coin path conditional", () => {
+  it("keeps a direct PayOS package checkout and a separate way to use paid rights", () => {
     expect(premiumSource).toContain("premiumReadingModalId(chartId)");
     expect(premiumSource.match(/action=\{checkoutFullReadingAction\}/g)).toHaveLength(1);
-    expect(premiumSource.match(/action=\{requestReadingAction\}/g)).toHaveLength(1);
-    expect(premiumSource).toContain("hasEnoughCoins ?");
+    expect(premiumSource.match(/action=\{useFullReadingPackageAction\}/g)).toHaveLength(1);
   });
 });

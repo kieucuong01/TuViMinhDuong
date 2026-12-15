@@ -4,9 +4,12 @@ import { CalendarDays, Clock3, Mars, Plus, Sparkles, Star, Venus } from "lucide-
 import { getCurrentUser } from "@/lib/auth";
 import { listUserCharts, type ChartHistoryItem } from "@/lib/data";
 import { ChartHistoryList, type ChartHistoryViewItem } from "@/components/chart-history-list";
+import { GuestReadingAccessLink } from "@/components/guest-reading-access-link";
+import { getFullReadingPackageRemaining } from "@/lib/full-reading-entitlements";
+import { hasVerifiedGuestReadingPurchase } from "@/lib/guest-reading-access";
 
 export const metadata = {
-  title: "Lịch sử lá số",
+  title: "Lá số của tôi",
   robots: { index: false, follow: false },
 };
 
@@ -49,7 +52,7 @@ function PrimaryChartCard({ chart }: { chart: ChartHistoryItem }) {
           <Star className="fill-amber-300 text-amber-300" size={20} /> Lá số chính
         </span>
       </div>
-      <h1 className="mt-5 text-center text-3xl font-black text-stone-950">{chart.chart.input.fullName}</h1>
+      <h2 className="mt-5 text-center text-3xl font-black text-stone-950">{chart.chart.input.fullName}</h2>
       <div className="mt-4 flex flex-wrap items-center justify-center gap-4 text-base font-semibold text-stone-700">
         <span className="inline-flex items-center gap-2"><CalendarDays size={21} /> {solarDate(chart)} <span className="text-stone-400">(Âm lịch: {lunarDate(chart)})</span></span>
         <span className="text-stone-300">•</span>
@@ -92,20 +95,39 @@ function toHistoryViewItem(chart: ChartHistoryItem): ChartHistoryViewItem {
   };
 }
 
-export default async function ChartHistoryPage() {
+export default async function ChartHistoryPage({ searchParams }: { searchParams: Promise<{ checkout?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/dang-nhap?next=/la-so");
-  const charts = await listUserCharts(user.id, user.role === "ADMIN");
+  const [{ checkout }, charts, remaining, canRecover] = await Promise.all([
+    searchParams,
+    listUserCharts(user.id, user.role === "ADMIN"),
+    getFullReadingPackageRemaining(user.id),
+    hasVerifiedGuestReadingPurchase(user),
+  ]);
   const primary = charts[0];
 
   return (
     <main className="min-h-screen bg-[#fbfaf7]">
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+        <h1 className="mb-6 text-3xl font-black text-stone-950">Lá số của tôi</h1>
+        {checkout === "package-ready" ? <p className="chart-checkout-notice" role="status">Thanh toán đã được xác nhận. Bạn có thể dùng lượt đã mua cho lá số khác.</p> : null}
+        {remaining > 0 || canRecover ? (
+          <section className="panel mb-6" aria-labelledby="reading-package-status">
+            <h2 id="reading-package-status" className="text-xl font-black text-stone-950">
+              {remaining > 0 ? `Còn ${remaining} lượt luận giải` : "Mở lại bản luận giải đã mua"}
+            </h2>
+            {remaining > 0 ? <p className="mt-2 text-stone-700">Chọn một lá số đã lưu hoặc lập lá số cho người tiếp theo. Mỗi lá số dùng 1 lượt để mở bản luận giải 9 chương.</p> : null}
+            <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              {remaining > 0 ? <Link href="/lap-la-so" className="btn btn-primary"><Plus size={19} /> Lập lá số mới</Link> : null}
+              {canRecover ? <GuestReadingAccessLink /> : null}
+            </div>
+          </section>
+        ) : null}
         {primary ? <PrimaryChartCard chart={primary} /> : null}
 
         <section className="mt-12">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <h1 className="text-3xl font-black text-stone-950">Danh sách lá số</h1>
+            <h2 className="text-3xl font-black text-stone-950">Danh sách lá số</h2>
             <Link href="/#lap-la-so" className="btn btn-primary">
               <Plus size={19} /> Tạo mới
             </Link>

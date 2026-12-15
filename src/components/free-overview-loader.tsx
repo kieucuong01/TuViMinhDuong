@@ -21,7 +21,7 @@ export function FreeOverviewLoader({
   isSignedIn = false,
   canReadFullOverview = false,
   canCheckoutFull,
-  priceCoins,
+  remaining,
   lifeTopics,
   paidPreview,
 }: {
@@ -31,7 +31,7 @@ export function FreeOverviewLoader({
   isSignedIn?: boolean;
   canReadFullOverview?: boolean;
   canCheckoutFull: boolean;
-  priceCoins?: number;
+  remaining?: number;
   lifeTopics?: ReturnType<typeof freeLifeTopics>;
   paidPreview?: ReturnType<typeof buildPaidReadingPreview>;
 }) {
@@ -62,7 +62,7 @@ export function FreeOverviewLoader({
         fullName={fullName}
         chartId={chartId}
         canCheckoutFull={canCheckoutFull}
-        priceCoins={priceCoins}
+        remaining={remaining}
         lifeTopics={lifeTopics}
         paidPreview={paidPreview}
       />

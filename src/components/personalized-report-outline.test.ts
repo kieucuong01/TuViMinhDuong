@@ -10,13 +10,12 @@ const items = Array.from({ length: 9 }, (_, index) => ({
 }));
 
 describe("personalized FULL report offer", () => {
-  it("shows a guest all nine chapter names and sends login back to the offer", () => {
+  it("shows a guest all nine chapter names and the direct package offer", () => {
     const html = renderToStaticMarkup(
       createElement(PersonalizedReportOutline, {
         chartId: "chart-1",
         items,
         unlocked: false,
-        priceCoins: 199,
         isSignedIn: false,
         canReadFullOverview: false,
         canCheckoutFull: true,
@@ -31,9 +30,9 @@ describe("personalized FULL report offer", () => {
     expect(html).toContain(" open=\"\"");
     expect(html).toContain("Đọc lại không mất thêm phí");
     expect(html).toContain("Tặng 3 câu hỏi với Cố vấn AI");
-    expect(html).toContain("199.000đ (199 xu)");
+    expect(html).toMatch(/Từ 199\.000\s*₫/);
     expect(html).toContain('popoverTarget="premium-confirm-chart-1"');
-    expect(html).toContain("Mở bản FULL 9 chương");
+    expect(html).toContain("Xem các gói luận giải");
     expect(html).toContain('data-ad-view="full_offer_viewed"');
     expect(html).not.toContain("/dang-nhap");
     expect(html).not.toContain("login=1");
@@ -45,14 +44,13 @@ describe("personalized FULL report offer", () => {
         chartId: "chart-1",
         items,
         unlocked: false,
-        priceCoins: 199,
         isSignedIn: true,
         canReadFullOverview: true,
         canCheckoutFull: true,
       }),
     );
 
-    expect(html).toContain("Mở bản FULL 9 chương — 199.000đ");
+    expect(html).toContain("Xem các gói luận giải");
     expect(html).toContain('popoverTarget="premium-confirm-chart-1"');
     expect(html).toContain('data-ad-click="full_offer_clicked"');
     expect(html).not.toContain("%23personal-report-outline");
@@ -64,7 +62,6 @@ describe("personalized FULL report offer", () => {
         chartId: "chart-1",
         items,
         unlocked: false,
-        priceCoins: 199,
         isSignedIn: true,
         canReadFullOverview: false,
         canCheckoutFull: false,
@@ -83,7 +80,6 @@ describe("personalized FULL report offer", () => {
         chartId: "chart-1",
         items,
         unlocked: true,
-        priceCoins: 199,
         isSignedIn: true,
         canReadFullOverview: true,
         canCheckoutFull: true,

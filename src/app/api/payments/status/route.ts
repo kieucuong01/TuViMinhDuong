@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getCurrentUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
+import { FULL_READING_PACKAGES } from "@/lib/full-reading-packages";
 import {
   getPayOSPaymentRequest,
   isPayOSRequestPaid,
@@ -38,6 +39,7 @@ export async function GET(request: Request) {
       paidAt: true,
       rawPayload: true,
       attribution: true,
+      readingPackageSize: true,
       package: { select: { key: true } },
     },
   });
@@ -60,14 +62,17 @@ export async function GET(request: Request) {
   }
 
   const readingMetadata = paidReadingOrderPayload(order.rawPayload);
-  const readingId = settlement && "readingId" in settlement ? settlement.readingId : undefined;
+  const readingId = settlement && "readingId" in settlement ? settlement.readingId || undefined : undefined;
+  const packageKey = readingMetadata
+    ? FULL_READING_PACKAGES.find(pack => pack.slots === (order.readingPackageSize ?? 1))?.key
+    : order.package?.key;
   return NextResponse.json({
     verified: true,
     status: "PAID",
     transactionId: orderCode,
     value: order.amountVnd,
     currency: "VND",
-    packageKey: order.package?.key,
+    packageKey,
     coins: order.coins,
     ...(readingMetadata
       ? {

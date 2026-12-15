@@ -63,7 +63,7 @@ Bạn hợp môi trường có quyền chủ động.
 };
 
 describe("FreeOverviewLoader seed-first LLM refresh gate", () => {
-  it("shows a chart-grounded reading sample after the final free topic and uses the configured FULL price", () => {
+  it("shows a chart-grounded reading sample after the final free topic and uses the starting package price", () => {
     const chart = generateTuViChart(CHART_FIXTURES[0].input);
     const preview = buildPaidReadingPreview(chart);
     expect(preview).not.toBeNull();
@@ -72,7 +72,6 @@ describe("FreeOverviewLoader seed-first LLM refresh gate", () => {
       fullName: chart.input.fullName,
       initialOverview: structuredOverview,
       canCheckoutFull: true,
-      priceCoins: 205,
       paidPreview: preview,
     };
     const html = renderToStaticMarkup(createElement(FreeOverviewLoader, props));
@@ -82,7 +81,7 @@ describe("FreeOverviewLoader seed-first LLM refresh gate", () => {
     expect(html).toContain(preview?.evidence);
     expect(html).toContain(preview?.finding);
     expect(html.indexOf('id="doc-thu-ban-chuyen-sau"')).toBeGreaterThan(html.indexOf('id="free-insight-4"'));
-    expect(html).toContain("Xem bản chuyên sâu — 205.000đ");
+    expect(html).toMatch(/Xem các gói từ 199\.000\s*₫/);
     expect(html).toContain('data-ad-view="full_offer_bottom_viewed"');
     expect(html).toContain('data-cta-location="free_overview_bottom"');
     expect(html).toContain('popoverTarget="premium-confirm-chart-1"');
@@ -172,7 +171,6 @@ Hãy viết một việc có thể thử ngay.
         isSignedIn: false,
         canReadFullOverview: false,
         canCheckoutFull: true,
-        priceCoins: 199,
       }),
     );
 
@@ -194,7 +192,7 @@ Hãy viết một việc có thể thử ngay.
     expect(html).toContain('data-ad-view="free_overview_section_viewed"');
     expect(html).not.toContain("[Block Nội dung");
     expect(html).not.toContain('href="#personal-report-outline"');
-    expect(html).toContain("Xem bản chuyên sâu — 199.000đ");
+    expect(html).toMatch(/Xem các gói từ 199\.000\s*₫/);
     expect(html).toContain('data-ad-click="full_offer_bottom_clicked"');
     expect(html).not.toContain("free-overview-typing-cursor");
   });
@@ -210,11 +208,10 @@ Hãy viết một việc có thể thử ngay.
     expect(chartPageSource).toContain("fullName={record.chart.input.fullName}");
     expect(chartPageSource).toContain("canReadFullOverview={canReadFullOverview}");
     expect(chartPageSource).toContain("isSignedIn={Boolean(user)}");
-    expect(chartPageSource).toContain("const canShowPaidPreview = canCheckoutFull && !viewerFullReading;");
     expect(chartPageSource).toContain("canCheckoutFull={canShowPaidPreview}");
-    expect(chartPageSource).toContain("priceCoins={featurePrices?.FULL.priceCoins ?? FEATURE_PRICES.FULL.priceCoins}");
+    expect(chartPageSource).toContain("remaining={remaining}");
     expect(chartPageSource).toContain("canReadFullOverview && featurePrices ? <ReadingTabs");
-    expect(chartPageSource).toContain("canCheckoutFull && featurePrices ? <PremiumReadingCta");
+    expect(chartPageSource).toContain("canCheckoutFull ? <PremiumReadingCta");
     expect(loaderSource).not.toContain("detailContent");
     expect(loaderSource).not.toContain("expandedOverviewContent");
   });
@@ -253,7 +250,6 @@ Hãy viết một việc có thể thử ngay.
         isSignedIn: false,
         canReadFullOverview: false,
         canCheckoutFull: true,
-        priceCoins: 199,
       }),
     );
 
@@ -271,7 +267,6 @@ Hãy viết một việc có thể thử ngay.
         isSignedIn: false,
         canReadFullOverview: false,
         canCheckoutFull: false,
-        priceCoins: 199,
       }),
     );
 
@@ -288,7 +283,6 @@ Hãy viết một việc có thể thử ngay.
         isSignedIn: true,
         canReadFullOverview: true,
         canCheckoutFull: true,
-        priceCoins: 199,
       }),
     );
 

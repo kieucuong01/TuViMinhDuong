@@ -4,12 +4,14 @@ import { ArrowLeft } from "lucide-react";
 import { ChartBoard } from "@/components/chart-board";
 import { FeedbackActions } from "@/components/feedback-actions";
 import { FullReadingJobPanel } from "@/components/full-reading-job-panel";
+import { GuestReadingAccessLink } from "@/components/guest-reading-access-link";
 import { PaidReadingExperience } from "@/components/paid-reading-experience";
 import { ReadingPanel } from "@/components/reading-panel";
 import { refreshLegacyPaidReading } from "@/lib/ai";
 import { getCurrentUser } from "@/lib/auth";
 import { getAnyCompletedReading, getCachedReading, getChart, getFeaturePrices, getOperationSettings, getReadingJobById, getReadingJobByScope, getReadingProgress } from "@/lib/data";
 import { normalizePaidReading } from "@/lib/paid-reading-presentation";
+import { hasVerifiedGuestReadingPurchase } from "@/lib/guest-reading-access";
 
 export const metadata = {
   title: "Luận giải nâng cao",
@@ -52,7 +54,10 @@ export default async function AdvancedReadingPage({
   if (!fullReading && !pendingReading) redirect(`/la-so/${id}`);
 
   const normalizedReading = fullReading ? normalizePaidReading(refreshLegacyPaidReading(record.chart, fullReading.content)) : null;
-  const savedProgress = fullReading ? await getReadingProgress(user.id, fullReading.id) : null;
+  const [savedProgress, canRecover] = await Promise.all([
+    fullReading ? getReadingProgress(user.id, fullReading.id) : Promise.resolve(null),
+    hasVerifiedGuestReadingPurchase(user),
+  ]);
 
   return (
     <main className="chart-page" data-testid="advanced-reading-page">
@@ -68,7 +73,9 @@ export default async function AdvancedReadingPage({
               <h1 className="text-3xl font-black text-stone-950">{record.chart.input.fullName}</h1>
               <p className="mt-2 max-w-3xl text-stone-600">
                 {pendingReading
-                  ? "Bản luận giải đang được tạo theo từng chương. Trang này sẽ tự cập nhật khi hoàn tất."
+                  ? pendingReading.status === "FAILED" || pendingReading.status === "REFUNDED"
+                    ? "Bạn có thể xem trạng thái bản luận giải bên dưới."
+                    : "Bản luận giải đang được tạo theo từng chương. Trang này sẽ tự cập nhật khi hoàn tất."
                   : `Bản luận giải năm ${record.chart.input.viewYear}. Bạn có thể bắt đầu từ phần đang quan tâm và quay lại đọc tiếp sau.`}
               </p>
             </div>
@@ -78,6 +85,7 @@ export default async function AdvancedReadingPage({
             <Link href={`/la-so/${id}`} className="btn btn-ghost btn-small">
               Quay lại lá số
             </Link>
+            {canRecover ? <GuestReadingAccessLink /> : null}
           </div>
         </section>
 

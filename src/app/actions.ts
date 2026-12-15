@@ -24,6 +24,7 @@ import { AUTH_RATE_LIMIT_WINDOW_MS, LOGIN_RATE_LIMIT, checkAuthRateLimit } from 
 import { parseChartActionInput, parseFeaturePriceUpdates, parseOperationSettingsInput, parseReadingBundleInput, parseReadingRequestInput, safeNextPath } from "@/lib/action-input";
 import { runCoinTopupCheckout, runFullReadingCheckout, runQuickReadingCheckout } from "@/lib/reading-checkout";
 import { funnelPurchaseDevice, getServerFunnelSessionId, normalizeAnonymousFunnelSessionId, recordAttributedAccountFunnelEvent, recordChartResultFunnelEvent } from "@/lib/funnel-events";
+import { FULL_READING_PACKAGES, getFullReadingPackage } from "@/lib/full-reading-packages";
 
 function createChartTimeoutMs(value = process.env.CREATE_CHART_ACTION_TIMEOUT_MS) {
   const parsed = Number(value);
@@ -295,7 +296,8 @@ export async function quickReadingCheckoutAction(formData: FormData) {
   await recordAttributedAccountFunnelEvent(user.id, metadata, "quick_checkout");
 
   const chart = await saveChart(input, user, metadata);
-  const price = await getFeaturePrice("FULL");
+  const personalPackage = FULL_READING_PACKAGES[0];
+  const price = { label: "Luận giải chuyên sâu", priceCoins: personalPackage.amountVnd / 1000 };
   const token = await createMagicSession(user);
   const checkout = await runQuickReadingCheckout(
     { getDb, createPayOSCustomCheckout, isPayOSEnabled, generateReading, saveReading },
@@ -364,10 +366,15 @@ export async function checkoutFullReadingAction(formData: FormData) {
   const chartId = String(formData.get("chartId") || "").trim();
   const nextPath = `/la-so/${chartId}`;
   if (!/^[a-zA-Z0-9_-]{1,100}$/.test(chartId)) redirect("/la-so?checkout=invalid");
+  const pack = getFullReadingPackage(String(formData.get("packageKey") ?? "personal"));
+  if (!pack) redirect(withQueryParams(nextPath, { checkout: "invalid" }));
 
   const [currentUser, operationSettings] = await Promise.all([getCurrentUser(), getOperationSettings()]);
-  if (!operationSettings.paymentsEnabled || !operationSettings.paidReadingsEnabled || (formData.get("payosOnly") === "1" && !isPayOSEnabled())) {
+  if (!operationSettings.paymentsEnabled || !operationSettings.paidReadingsEnabled) {
     redirect(withQueryParams(nextPath, { checkout: "disabled" }));
+  }
+  if ((pack.slots > 1 || formData.get("payosOnly") === "1") && !isPayOSEnabled()) {
+    redirect(withQueryParams(nextPath, { checkout: "unavailable" }));
   }
 
   const record = await getChart(chartId);
@@ -398,7 +405,6 @@ export async function checkoutFullReadingAction(formData: FormData) {
       getDb,
       getCachedReading,
       getReadingJobByScope,
-      getFeaturePrice,
       retryPaidFullReading,
       createPayOSCustomCheckout,
       createPendingReading,
@@ -410,6 +416,7 @@ export async function checkoutFullReadingAction(formData: FormData) {
       chartId,
       buyerEmail,
       requiresCheckoutEmail,
+      packageKey: pack.key,
       device: funnelPurchaseDevice(await headers()),
       anonymousSessionId: normalizeAnonymousFunnelSessionId(formData.get("funnel_session_id")) ?? await getServerFunnelSessionId(),
       getReturnToken: async () => requiresCheckoutEmail ? createMagicSession(user, "checkout") : null,
@@ -430,6 +437,9 @@ export async function requestReadingAction(formData: FormData) {
     redirect(withQueryParams(nextPath, { paid: "disabled" }));
   }
 
+  if (type === "FULL" && currentUser?.role !== "ADMIN") {
+    redirect(withQueryParams(`/la-so/${chartId}`, { offer: "personal" }));
+  }
   const user = await getReadingUser(chartId, nextPath, currentUser);
 
   if (type === "FULL" && scopeKey === "all") {

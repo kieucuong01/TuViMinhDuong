@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, LoaderCircle, Sparkles } from "lucide-react";
+import { retryFullReadingAction } from "@/app/full-reading-package-actions";
+import { LoadingSubmitButton } from "@/components/loading-submit-button";
 
 type ChapterProgress = {
   key: string;
@@ -47,6 +49,7 @@ export function FullReadingJobPanel({ chartId, readingId, initialProgress, initi
   const [status, setStatus] = useState<"pending" | "failed">(initialStatus === "FAILED" || initialStatus === "REFUNDED" ? "failed" : "pending");
   const [error, setError] = useState(initialError || "");
   const [progress, setProgress] = useState(() => extractProgress(initialProgress));
+  const canRetryPaidReading = initialStatus !== "REFUNDED" && Boolean(initialProgress && typeof initialProgress === "object" && "paymentOrderId" in initialProgress);
   const percent = useMemo(() => Math.round((progress.completed / Math.max(1, progress.total)) * 100), [progress.completed, progress.total]);
 
   useEffect(() => {
@@ -81,7 +84,7 @@ export function FullReadingJobPanel({ chartId, readingId, initialProgress, initi
         }
         if (data.status === "failed") {
           setStatus("failed");
-          setError(data.error || "Không tạo được luận giải. Nếu đã trừ xu, hệ thống sẽ hoàn lại.");
+          setError(data.error || "Không tạo được luận giải.");
           setProgress(extractProgress(data.progress));
           return;
         }
@@ -108,13 +111,19 @@ export function FullReadingJobPanel({ chartId, readingId, initialProgress, initi
           </span>
           <div>
             <p className="eyebrow">Chưa tạo được luận giải</p>
-            <h2 className="mt-2 text-2xl font-black text-stone-950">Job luận giải bị gián đoạn</h2>
+            <h2 className="mt-2 text-2xl font-black text-stone-950">Quá trình tạo bản luận giải bị gián đoạn</h2>
             <p className="mt-2 max-w-2xl text-stone-600">
-              {error || "Hệ thống đã ghi nhận lỗi. Nếu tài khoản đã bị trừ xu, hệ thống sẽ hoàn lại trong cùng giao dịch xử lý."}
+              {canRetryPaidReading ? "Bạn có thể tạo lại bản luận giải đã mua mà không mất thêm phí." : error || "Hệ thống đã ghi nhận lỗi. Vui lòng quay lại lá số để thử sau."}
             </p>
-            <Link href={`/la-so/${chartId}`} className="btn btn-primary btn-small mt-4">
-              Quay lại lá số
-            </Link>
+            <div className="mt-4 flex flex-wrap gap-3">
+              {canRetryPaidReading ? <form action={retryFullReadingAction}>
+                <input type="hidden" name="chartId" value={chartId} />
+                <LoadingSubmitButton className="btn btn-primary btn-small" loadingText="Đang thử lại...">Tạo lại bản luận giải</LoadingSubmitButton>
+              </form> : null}
+              <Link href={`/la-so/${chartId}`} className={`btn ${canRetryPaidReading ? "btn-ghost" : "btn-primary"} btn-small`}>
+                Quay lại lá số
+              </Link>
+            </div>
           </div>
         </div>
       </section>

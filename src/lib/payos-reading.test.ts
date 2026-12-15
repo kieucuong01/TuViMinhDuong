@@ -2,6 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/env", () => ({ APP_URL: "https://example.test", isPayOSEnabled: () => true }));
+const entitlements = vi.hoisted(() => ({
+  lockFullReadingPurchases: vi.fn(),
+  lockOwnedFullReadingChart: vi.fn(),
+  recordInitialFullReadingPackageUse: vi.fn(),
+  redeemFullReadingPackage: vi.fn(),
+}));
+vi.mock("@/lib/full-reading-entitlements", () => entitlements);
 
 import {
   completePaidReadingOrder,
@@ -107,6 +114,35 @@ describe("direct paid reading settlement", () => {
       });
       expect(tx.user.update).not.toHaveBeenCalled();
       expect(tx.coinLedger.create).not.toHaveBeenCalled();
+    });
+
+    it("uses the first report of a verified family package for its owned chart", async () => {
+      const familyOrder = { ...freshOrder, amountVnd: 499_000, readingPackageSize: 3 };
+      tx.paymentOrder.findUnique.mockResolvedValue(familyOrder);
+      entitlements.lockOwnedFullReadingChart.mockResolvedValue(true);
+
+      await expect(completePaidReadingOrder(db as never, familyOrder, { webhook: 1 }))
+        .resolves.toMatchObject({ readingId: "reading-1" });
+      expect(entitlements.lockFullReadingPurchases).toHaveBeenCalledWith(tx, "user-1");
+      expect(entitlements.recordInitialFullReadingPackageUse).toHaveBeenCalledWith(tx, {
+        userId: "user-1", chartId: "chart-1", paymentOrderId: "order-1",
+      });
+    });
+
+    it("keeps a verified pack intact when the first chart was deleted or already has another paid report", async () => {
+      const familyOrder = { ...freshOrder, amountVnd: 499_000, readingPackageSize: 3 };
+      tx.paymentOrder.findUnique.mockResolvedValue(familyOrder);
+      entitlements.lockOwnedFullReadingChart.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+      tx.reading.findUnique.mockReset().mockResolvedValue({
+        id: "existing-reading", status: "COMPLETED", promptMeta: { paymentOrderId: "older-order" },
+      });
+
+      await expect(completePaidReadingOrder(db as never, familyOrder, { webhook: 1 }))
+        .resolves.toMatchObject({ status: "PAID", readingId: null });
+      await expect(completePaidReadingOrder(db as never, familyOrder, { webhook: 2 }))
+        .resolves.toMatchObject({ status: "PAID", readingId: "existing-reading" });
+      expect(entitlements.recordInitialFullReadingPackageUse).not.toHaveBeenCalled();
+      expect(tx.reading.create).not.toHaveBeenCalled();
     });
 
     it.each(["FAILED", "REFUNDED"] as const)(

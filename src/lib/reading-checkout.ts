@@ -2,6 +2,7 @@ import "server-only";
 
 import type { SessionUser } from "@/lib/auth";
 import type { StoredChart } from "@/lib/data/contracts";
+import { FULL_READING_PACKAGES, getFullReadingPackage } from "@/lib/full-reading-packages";
 import { paymentFunnelAttribution, recordFunnelEventBestEffort, type FunnelDevice } from "@/lib/funnel-events";
 
 type FeaturePrice = { label: string; priceCoins: number };
@@ -17,7 +18,6 @@ export type FullReadingCheckoutDeps = {
   getDb: () => Database;
   getCachedReading: typeof import("@/lib/data/readings").getCachedReading;
   getReadingJobByScope: typeof import("@/lib/data/readings").getReadingJobByScope;
-  getFeaturePrice: typeof import("@/lib/data/settings").getFeaturePrice;
   retryPaidFullReading: typeof import("@/lib/payos").retryPaidFullReading;
   createPayOSCustomCheckout: typeof import("@/lib/payos").createPayOSCustomCheckout;
   createPendingReading: typeof import("@/lib/data/readings").createPendingReading;
@@ -30,6 +30,7 @@ export type FullReadingCheckoutInput = {
   chartId: string;
   buyerEmail: string | null;
   requiresCheckoutEmail: boolean;
+  packageKey?: string;
   getReturnToken: () => Promise<string | null>;
   device?: FunnelDevice;
   anonymousSessionId?: string;
@@ -221,13 +222,14 @@ export async function runFullReadingCheckout(
   input: FullReadingCheckoutInput,
 ): Promise<ReadingCheckoutResult> {
   const { record, user, chartId, buyerEmail, requiresCheckoutEmail } = input;
+  const pack = getFullReadingPackage(input.packageKey ?? FULL_READING_PACKAGES[0].key);
   if (record.userId !== user.id && user.role !== "ADMIN") return { status: "error", code: "forbidden" };
+  if (!pack) return { status: "error", code: "forbidden" };
   if (!buyerEmail) return { status: "error", code: "email-invalid" };
 
-  const [cached, pending, price] = await Promise.all([
+  const [cached, pending] = await Promise.all([
     deps.getCachedReading(user.id, chartId, "FULL", "all"),
     deps.getReadingJobByScope(user.id, chartId, "FULL", "all"),
-    deps.getFeaturePrice("FULL"),
   ]);
   if (cached) {
     return { status: "cached", location: `/la-so/${chartId}/nang-cao?reading=${cached.id}` };
@@ -237,6 +239,7 @@ export async function runFullReadingCheckout(
   }
 
   const db = deps.getDb();
+  if (!db && pack.slots > 1) return { status: "error", code: "unavailable" };
   if (db && pending?.status === "FAILED") {
     const retried = await deps.retryPaidFullReading(db, user.id, chartId, pending);
     if (retried) {
@@ -244,7 +247,7 @@ export async function runFullReadingCheckout(
     }
   }
 
-  const amountVnd = price.priceCoins * 1000;
+  const amountVnd = pack.amountVnd;
   const returnToken = await input.getReturnToken();
   const returnPath = returnToken
     ? `/api/payments/payos/full-return?token=${encodeURIComponent(returnToken)}`
@@ -254,7 +257,7 @@ export async function runFullReadingCheckout(
     checkout = await deps.createPayOSCustomCheckout({
       amountVnd,
       description: "Luan giai FULL",
-      itemName: price.label,
+      itemName: `Luận giải chuyên sâu · ${pack.label} (${pack.slots} người)`,
       buyerName: user.name,
       buyerEmail,
       returnPath,
@@ -265,6 +268,7 @@ export async function runFullReadingCheckout(
   }
 
   const demoCheckout = isDemoCheckout(checkout.raw);
+  if (demoCheckout && pack.slots > 1) return { status: "error", code: "unavailable" };
   if (!db) {
     if (!demoCheckout) return { status: "error", code: "unavailable" };
     const reading = await deps.createPendingReading(user, chartId, "FULL", "all", 0, {
@@ -290,6 +294,7 @@ export async function runFullReadingCheckout(
       paymentLinkId: checkout.paymentLinkId,
       amountVnd,
       coins: 0,
+      ...(pack.slots > 1 ? { readingPackageSize: pack.slots } : {}),
       status: demoCheckout ? "PAID" : "PENDING",
       paidAt: demoCheckout ? new Date() : undefined,
       checkoutUrl: checkout.checkoutUrl,
@@ -317,7 +322,7 @@ export async function runFullReadingCheckout(
 
   if (demoCheckout) {
     const settled = await deps.completePaidReadingOrder(db, order, checkout.raw);
-    if (!settled) return { status: "error", code: "checkout-error" };
+    if (!settled?.readingId) return { status: "error", code: "checkout-error" };
     return {
       status: "demo-paid",
       location: `/la-so/${chartId}/nang-cao?reading=${settled.readingId}&generating=1&status=demo-paid&orderCode=${checkout.orderCode}`,

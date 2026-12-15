@@ -78,6 +78,7 @@ model User {
   readingProgress    ReadingProgress[]
   ledgers            CoinLedger[]
   payments           PaymentOrder[]
+  readingPackageUses ReadingPackageUse[]
   auditLogs          AuditLog[]
   assistantQuestions AssistantQuestion[]
   funnelEvents       FunnelEvent[]
@@ -253,22 +254,39 @@ model OperationSettings {
 }
 
 model PaymentOrder {
-  id            String        @id @default(cuid())
-  userId        String
-  packageId     String?
-  orderCode     BigInt        @unique
-  paymentLinkId String?       @unique
-  amountVnd     Int
-  coins         Int
-  status        PaymentStatus @default(PENDING)
-  checkoutUrl   String?
-  rawPayload    Json?
-  attribution   Json?
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
-  paidAt        DateTime?
-  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  package       CoinPackage?  @relation(fields: [packageId], references: [id], onDelete: SetNull)
+  id                 String              @id @default(cuid())
+  userId             String
+  packageId          String?
+  orderCode          BigInt              @unique
+  paymentLinkId      String?             @unique
+  amountVnd          Int
+  coins              Int
+  status             PaymentStatus       @default(PENDING)
+  checkoutUrl        String?
+  rawPayload         Json?
+  attribution        Json?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  paidAt             DateTime?
+  readingPackageSize Int?
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  package            CoinPackage?        @relation(fields: [packageId], references: [id], onDelete: SetNull)
+  readingPackageUses ReadingPackageUse[]
+
+  @@index([userId, status, paidAt])
+}
+
+model ReadingPackageUse {
+  userId         String
+  // A deleted chart still counts as a used seat.
+  chartId        String
+  paymentOrderId String
+  createdAt      DateTime     @default(now())
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  paymentOrder   PaymentOrder @relation(fields: [paymentOrderId], references: [id], onDelete: Cascade)
+
+  @@id([userId, chartId])
+  @@index([paymentOrderId])
 }
 
 model PaymentReconciliationRun {

@@ -9,6 +9,7 @@ type ChartRetentionPanelProps = {
   canCheckoutFull: boolean;
   hasAdvancedReading: boolean;
   advancedReadingId?: string;
+  remaining?: number;
 };
 
 export function ChartRetentionPanel({
@@ -17,6 +18,7 @@ export function ChartRetentionPanel({
   canCheckoutFull,
   hasAdvancedReading,
   advancedReadingId,
+  remaining = 0,
 }: ChartRetentionPanelProps) {
   const chartPath = `/la-so/${chartId}`;
 
@@ -84,7 +86,7 @@ export function ChartRetentionPanel({
           data-ad-click="full_offer_clicked"
           data-cta-location="chart_retention"
         >
-          Xem nội dung bản chuyên sâu <ArrowRight aria-hidden="true" size={18} />
+          {remaining > 0 ? "Dùng lượt đã mua" : "Xem nội dung bản chuyên sâu"} <ArrowRight aria-hidden="true" size={18} />
         </button>
       </section>
     );

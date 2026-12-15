@@ -107,7 +107,9 @@ Read first:
 Rules:
 
 - Guests may buy the FULL reading directly after entering an email; they must not be treated as an existing authenticated email account.
+- FULL packages use direct PayOS prices for 1, 3, or 6 reports. A verified package opens the current owned chart and the purchaser can use remaining reports from saved charts. The first package release requires the additive reading-package migration. Scoped reading features still use the existing coin ledger.
 - Guest return tokens are one-time bearer credentials. Consume them before settlement, never copy them into application logs or analytics, and always verify order ownership plus PayOS paid state.
+- Guests with verified paid Full orders can save a private link from their reading or chart history. Recovery links expire after one year and a new link replaces the previous one. Store only the recovery token hash in `Session`. Keep `/mo-lai-goi` out of analytics, clear the URL fragment before the recovery POST, and preserve existing regular account sessions.
 - `CoinLedger` is the truth; `User.coinBalance` is a cache updated in the same transaction.
 - PayOS webhook must be idempotent and signature checked when real env is present.
 - Do not credit coins from a return URL alone.
