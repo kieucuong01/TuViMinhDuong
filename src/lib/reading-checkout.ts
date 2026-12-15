@@ -2,7 +2,7 @@ import "server-only";
 
 import type { SessionUser } from "@/lib/auth";
 import type { StoredChart } from "@/lib/data/contracts";
-import { paymentFunnelAttribution, recordFunnelEventBestEffort } from "@/lib/funnel-events";
+import { paymentFunnelAttribution, recordFunnelEventBestEffort, type FunnelDevice } from "@/lib/funnel-events";
 
 type FeaturePrice = { label: string; priceCoins: number };
 type Database = ReturnType<typeof import("@/lib/db").getDb>;
@@ -31,6 +31,8 @@ export type FullReadingCheckoutInput = {
   buyerEmail: string | null;
   requiresCheckoutEmail: boolean;
   getReturnToken: () => Promise<string | null>;
+  device?: FunnelDevice;
+  anonymousSessionId?: string;
 };
 
 export type QuickReadingCheckoutDeps = {
@@ -276,7 +278,11 @@ export async function runFullReadingCheckout(
     };
   }
 
-  const attributionSnapshot = paymentFunnelAttribution(record.creationAttribution);
+  const attributionSnapshot = {
+    ...paymentFunnelAttribution(record.creationAttribution),
+    tool: "full_reading" as const,
+    ...(input.device ? { device: input.device } : {}),
+  };
   const order = await db.paymentOrder.create({
     data: {
       userId: user.id,
@@ -302,6 +308,7 @@ export async function runFullReadingCheckout(
   });
   await recordFunnelEventBestEffort({
     name: "checkout",
+    anonymousSessionId: input.anonymousSessionId,
     userId: user.id,
     chartId,
     ...attributionSnapshot,

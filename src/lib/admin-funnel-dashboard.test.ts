@@ -32,6 +32,7 @@ describe("admin funnel dashboard data", () => {
         userId: true,
         source: true,
         tool: true,
+        resultBand: true,
         createdAt: true,
       },
     }));

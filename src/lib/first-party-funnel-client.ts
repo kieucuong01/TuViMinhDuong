@@ -1,6 +1,6 @@
 "use client";
 
-import type { FunnelEventName, FunnelLandingClass, FunnelSource, FunnelTool } from "@/lib/funnel-events";
+import type { ClientFunnelEvent, FunnelLandingClass, FunnelSource, FunnelTool } from "@/lib/funnel-events";
 import type { QuanStep } from "@/lib/tu-vi-quan-measurement";
 
 type ClientContextInput = {
@@ -16,7 +16,7 @@ type ClientFunnelContext = {
   tool: FunnelTool;
 };
 
-type FunnelStage = Extract<FunnelEventName, "landing" | "tool_view" | "submit" | "result" | "save_intent">;
+type FunnelStage = Exclude<ClientFunnelEvent["name"], "quan_open" | "quan_step">;
 type ClientFunnelDetails = {
   tool?: string;
   sourceSlug?: string;
@@ -114,7 +114,7 @@ function uuid() {
   );
 }
 
-function sessionId() {
+export function getClientFunnelSessionId() {
   try {
     const existing = window.sessionStorage.getItem(SESSION_KEY);
     if (existing) return existing;
@@ -122,13 +122,14 @@ function sessionId() {
     window.sessionStorage.setItem(SESSION_KEY, created);
     return created;
   } catch {
-    return uuid();
+    return fallbackSessionId ??= uuid();
   }
 }
 
+let fallbackSessionId: string | undefined;
 let quanTrafficId: string | undefined;
 export function getQuanTrafficSessionId() {
-  return quanTrafficId ??= sessionId();
+  return quanTrafficId ??= getClientFunnelSessionId();
 }
 
 const reportedQuanSteps = new Map<QuanStep, string>();
@@ -204,7 +205,7 @@ export function reportFirstPartyFunnelEvent(stage: FunnelStage, details: ClientF
     body: JSON.stringify({
       name: stage,
       eventId: uuid(),
-      anonymousSessionId: sessionId(),
+      anonymousSessionId: getClientFunnelSessionId(),
       source: context.source,
       landingClass: context.landingClass,
       tool: tool === "other" ? context.tool : tool,

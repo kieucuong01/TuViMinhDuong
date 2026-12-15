@@ -1,5 +1,6 @@
-import { ArrowRight, ArrowUp, BriefcaseBusiness, CalendarDays, ChevronRight, CircleUserRound, Coins, HeartHandshake, House, BookOpen, MessageCircle } from "lucide-react";
-import type { freeLifeTopics } from "@/lib/free-overview-engine";
+import { ArrowRight, ArrowUp, BriefcaseBusiness, CalendarDays, ChevronRight, CircleUserRound, Coins, HeartHandshake, House } from "lucide-react";
+import type { buildPaidReadingPreview, freeLifeTopics } from "@/lib/free-overview-engine";
+import { FEATURE_PRICES } from "@/lib/pricing";
 import { MarkdownContent } from "@/components/markdown-content";
 import { premiumReadingModalId } from "@/components/premium-reading-target";
 
@@ -98,8 +99,9 @@ export function FreeOverviewReadingExperience({
   fullName,
   chartId,
   canCheckoutFull,
-  priceCoins = 199,
+  priceCoins = FEATURE_PRICES.FULL.priceCoins,
   lifeTopics = [],
+  paidPreview,
 }: {
   content: string;
   fullName: string;
@@ -107,11 +109,36 @@ export function FreeOverviewReadingExperience({
   canCheckoutFull: boolean;
   priceCoins?: number;
   lifeTopics?: ReturnType<typeof freeLifeTopics>;
+  paidPreview?: ReturnType<typeof buildPaidReadingPreview>;
 }) {
   const sections = parseFreeOverviewSections(content);
-  if (!sections.length) return <MarkdownContent content={content} />;
-
   const formattedPrice = cashLabel(priceCoins);
+  const finalOffer = canCheckoutFull && (
+    <section id="doc-thu-ban-chuyen-sau" className="free-overview-final-offer" aria-labelledby="free-overview-final-title"
+      data-ad-view="full_offer_bottom_viewed" data-chart-id={chartId}>
+      <h2 id="free-overview-final-title">
+        {paidPreview ? "Đọc thử bản luận giải chuyên sâu" : "Bản chuyên sâu giúp bạn xem thêm điều gì?"}
+      </h2>
+      {paidPreview && (
+        <div className="free-overview-sample">
+          <h3>{paidPreview.title}</h3>
+          <p>{paidPreview.finding}</p>
+          <p className="free-overview-sample-evidence"><strong>Căn cứ từ lá số</strong>{paidPreview.evidence}</p>
+        </div>
+      )}
+      <p>Bản đầy đủ có <strong>9 chương</strong>, phân tích <strong>12 tháng</strong>, kế hoạch 30–90 ngày và <strong>3 câu hỏi</strong> với Cố vấn AI. Bạn có thể đọc lại sau khi mua.</p>
+      <button type="button" className="btn btn-primary btn-large free-overview-final-cta"
+        popoverTarget={premiumReadingModalId(chartId)} data-ad-click="full_offer_bottom_clicked"
+        data-chart-id={chartId} data-cta-location="free_overview_bottom">
+        Xem bản chuyên sâu — {formattedPrice} <ArrowRight size={18} aria-hidden="true" />
+      </button>
+    </section>
+  );
+
+  if (!sections.length) {
+    return <div className="free-overview-reading-experience"><MarkdownContent content={content} />{finalOffer}</div>;
+  }
+
   const additionalTopics = lifeTopics.filter(topic => topic.id !== "cong-viec" || !sections.some(section => section.number === 3));
   const topics = [
     ...sections.map(section => ({
@@ -196,23 +223,7 @@ export function FreeOverviewReadingExperience({
           </section>
         );
       })}
-      {canCheckoutFull && (
-        <section className="free-overview-final-offer" data-ad-view="full_offer_bottom_viewed" data-chart-id={chartId}>
-          <h2>Bản chuyên sâu giúp bạn xem thêm điều gì?</h2>
-          <p>Nếu đang cân nhắc đổi việc, bạn có thể đọc phần công việc cùng tiền bạc và vận năm để biết nên kiểm tra điều gì trước khi quyết. Nếu đang băn khoăn chuyện tình cảm hay gia đình, các chương liên quan giúp bạn đối chiếu cách hai bên nói chuyện, kỳ vọng và chia trách nhiệm.</p>
-          <ul className="free-reading-benefits" aria-label="Nội dung bản chuyên sâu">
-            <li><BookOpen size={21} aria-hidden="true" /><span><strong>9 chương</strong> luận giải theo các mặt cuộc sống</span></li>
-            <li><CalendarDays size={21} aria-hidden="true" /><span><strong>12 tháng</strong> và kế hoạch 30–90 ngày</span></li>
-            <li><MessageCircle size={21} aria-hidden="true" /><span><strong>3 câu hỏi</strong> với Cố vấn AI</span></li>
-          </ul>
-          <p>Bạn có thể đọc lại sau khi mua.</p>
-          <button type="button" className="btn btn-primary btn-large free-overview-final-cta"
-            popoverTarget={premiumReadingModalId(chartId)} data-ad-click="full_offer_bottom_clicked"
-            data-chart-id={chartId} data-cta-location="free_overview_bottom">
-            Xem bản chuyên sâu — {formattedPrice} <ArrowRight size={18} aria-hidden="true" />
-          </button>
-        </section>
-      )}
+      {finalOffer}
     </div>
   );
 }

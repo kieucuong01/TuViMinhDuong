@@ -18,7 +18,10 @@ export const FUNNEL_EVENT_NAMES = [
   "reading_complete",
 ] as const;
 
-export type FunnelEventName = (typeof FUNNEL_EVENT_NAMES)[number] | "quan_open" | "quan_step";
+const FULL_READING_CLIENT_EVENTS = ["full_offer_view", "full_offer_click", "full_checkout_open", "full_checkout_submit"] as const;
+type FullReadingClientEvent = (typeof FULL_READING_CLIENT_EVENTS)[number];
+export type FunnelEventName = (typeof FUNNEL_EVENT_NAMES)[number] | FullReadingClientEvent | "quan_open" | "quan_step";
+export type FunnelDevice = "mobile" | "desktop";
 export const QUAN_TRAFFIC_CHANNELS = ["facebook", "tiktok", "zalo", "youtube", "shared_card"] as const;
 export const QUAN_TRAFFIC_DEVICES = ["mobile", "desktop"] as const;
 export type FunnelSource = ChartAttribution["source"];
@@ -55,6 +58,7 @@ export type FunnelAttributionSnapshot = {
   landingClass: FunnelLandingClass;
   tool: FunnelTool;
   placement?: string;
+  device?: FunnelDevice;
 };
 
 export type FunnelEventInput = FunnelAttributionSnapshot & {
@@ -69,7 +73,7 @@ export type FunnelEventInput = FunnelAttributionSnapshot & {
 };
 
 export type ClientFunnelEvent = {
-  name: "landing" | "tool_view" | "submit" | "result" | "save_intent" | "quan_open" | "quan_step";
+  name: "landing" | "tool_view" | "submit" | "result" | "save_intent" | FullReadingClientEvent | "quan_open" | "quan_step";
   eventId: string;
   anonymousSessionId: string;
   source?: FunnelSource;
@@ -79,7 +83,8 @@ export type ClientFunnelEvent = {
   resultBand?: string;
 };
 
-const CLIENT_EVENT_NAMES = new Set<ClientFunnelEvent["name"]>(["landing", "tool_view", "submit", "result", "save_intent", "quan_open", "quan_step"]);
+const CLIENT_EVENT_NAMES = new Set<ClientFunnelEvent["name"]>(["landing", "tool_view", "submit", "result", "save_intent", ...FULL_READING_CLIENT_EVENTS, "quan_open", "quan_step"]);
+const FULL_READING_PLACEMENTS = new Set(["free_overview_bottom", "report_outline", "chart_retention", "full_offer_modal"]);
 const SOURCES = new Set<FunnelSource>(["ads", "organic_search", "ai", "internal", "referral", "direct", "unknown"]);
 const LANDING_CLASSES = new Set<FunnelLandingClass>(["home", "knowledge", "date_tool", "age_tool", "wealth_tool", "annual_tool", "compatibility_tool", "chart_result", "pricing", "other"]);
 const TOOLS = new Set<FunnelTool>(["chart", "date_finder", "age_compatibility", "age_child", "age_house", "age_business", "age_marriage", "age_vehicle", "wealth", "annual_2026", "compatibility", "full_reading", "coin_topup", "knowledge", "other"]);
@@ -89,6 +94,17 @@ const CATEGORY_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
 function category(value: unknown) {
   return typeof value === "string" && CATEGORY_PATTERN.test(value) ? value : undefined;
+}
+
+export function isFullReadingClientEvent(name: string) {
+  return FULL_READING_CLIENT_EVENTS.some(event => event === name);
+}
+
+export function funnelPurchaseDevice(headers: Pick<Headers, "get">): FunnelDevice | undefined {
+  const mobileHint = headers.get("sec-ch-ua-mobile");
+  const userAgent = headers.get("user-agent");
+  if (mobileHint === "?1" || (userAgent && /mobi|iphone|ipod/i.test(userAgent))) return "mobile";
+  if (userAgent || mobileHint === "?0") return "desktop";
 }
 
 export function normalizeAnonymousFunnelSessionId(value: unknown) {
@@ -119,6 +135,10 @@ export function parseClientFunnelEvent(value: unknown): ClientFunnelEvent | null
   if (record.tool !== undefined && (typeof record.tool !== "string" || !TOOLS.has(record.tool as FunnelTool))) return null;
   if (record.placement !== undefined && !category(record.placement)) return null;
   if (record.resultBand !== undefined && !category(record.resultBand)) return null;
+  if (isFullReadingClientEvent(record.name) && (
+    record.tool !== "full_reading" || typeof record.placement !== "string" ||
+    !FULL_READING_PLACEMENTS.has(record.placement) || record.resultBand !== undefined
+  )) return null;
   if (record.name === "quan_step" && (
     typeof record.placement !== "string" || !Object.hasOwn(QUAN_STEPS, record.placement) ||
     record.resultBand !== undefined || record.source !== undefined || record.landingClass !== undefined || record.tool !== undefined
@@ -194,6 +214,7 @@ export function storedPaymentFunnelAttribution(value: unknown, fallbackTool: Fun
     landingClass: typeof record.landingClass === "string" && LANDING_CLASSES.has(record.landingClass as FunnelLandingClass) ? record.landingClass as FunnelLandingClass : "other",
     tool: typeof record.tool === "string" && TOOLS.has(record.tool as FunnelTool) ? record.tool as FunnelTool : fallbackTool,
     ...(category(record.placement) ? { placement: category(record.placement) } : {}),
+    ...(record.device === "mobile" || record.device === "desktop" ? { device: record.device } : {}),
   };
 }
 
@@ -217,7 +238,7 @@ export async function recordFunnelEvent(input: FunnelEventInput) {
     landingClass: LANDING_CLASSES.has(input.landingClass) ? input.landingClass : "other",
     tool: TOOLS.has(input.tool) ? input.tool : "other",
     placement: category(input.placement) || null,
-    resultBand: category(input.resultBand) || null,
+    resultBand: input.device || category(input.resultBand) || null,
     dedupeKey: input.dedupeKey?.slice(0, 190) || null,
     createdAt: input.createdAt || new Date(),
   };

@@ -11,9 +11,9 @@ The canonical stages are:
 
 `landing -> tool_view -> submit -> result -> save_intent -> account -> checkout -> paid -> reading_complete`
 
-Client code may report only the first five stages. Account, checkout, paid and
-reading completion are written by trusted server paths. `paid` is recorded only
-after the existing verified PayOS settlement succeeds.
+Client code may report the first five stages and the separate interaction events
+described below. Account, checkout, paid and reading completion are written by
+trusted server paths. `paid` is recorded only after verified PayOS settlement.
 
 ## Stored fields
 
@@ -25,8 +25,8 @@ after the existing verified PayOS settlement succeeds.
 - categorical source, landing class, tool, placement and result band;
 - timestamp and an optional server/client retry dedupe key.
 
-The payment-order snapshot contains only `source`, `landingClass`, `tool` and a
-bounded placement value.
+The payment-order snapshot contains only `source`, `landingClass`, `tool`, a
+bounded placement value and the optional device category.
 
 ## Forbidden data
 
@@ -49,4 +49,10 @@ renders anonymous session IDs, chart IDs, user IDs or IP addresses.
   actor count for the selected 7- or 28-day window.
 - Source/tool tables use the normalized categorical vocabulary.
 - Pending orders older than 24 hours are shown separately from paid revenue.
+
+## Written premium reading on mobile
+
+In the admin overview, the PayOS purchase table compares phones and other devices for the selected 7- or 28-day window. It counts people or sessions independently at each step, so a payment can fall in a later window than its checkout.
+
+The preview flow records a button impression when at least half of a purchase button enters the viewport, button clicks, confirmation popover opens, and PayOS form submits. The first-party endpoint classifies the device from request headers and stores only the category in the event's result band. A successful PayOS checkout stores the same category on the order and links the checkout to the existing funnel session when available. Verified settlement uses the order's saved category, including when payment is confirmed by webhook without a browser return. Historical events without a device category are excluded from this table.
 

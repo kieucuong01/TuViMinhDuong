@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createHmac } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { APP_URL, isPayOSEnabled } from "@/lib/env";
 import { COIN_PACKAGES } from "@/lib/pricing";
 import type { SessionUser } from "@/lib/auth";
@@ -22,9 +22,41 @@ export function signPayOSData(data: Record<string, unknown>) {
   return createHmac("sha256", checksumKey()).update(sortedQuery(data)).digest("hex");
 }
 
-export function verifyPayOSWebhook(data: Record<string, unknown>, signature?: string) {
-  if (!signature) return false;
-  return signPayOSData(data) === signature;
+function isPayOSRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function sortPayOSFields(data: Record<string, unknown>) {
+  return Object.fromEntries(Object.keys(data).sort().map((key) => [key, data[key]]));
+}
+
+function payOSWebhookQuery(data: Record<string, unknown>) {
+  const fields: string[] = [];
+  for (const [key, value] of Object.entries(sortPayOSFields(data))) {
+    if (value === undefined) continue;
+    if (Array.isArray(value)) {
+      if (!value.every(isPayOSRecord)) return null;
+      fields.push(`${key}=${JSON.stringify(value.map(sortPayOSFields))}`);
+    } else if (value === null || value === "null" || value === "undefined") {
+      fields.push(`${key}=`);
+    } else if (typeof value === "object") {
+      return null;
+    } else {
+      fields.push(`${key}=${value}`);
+    }
+  }
+  return fields.join("&");
+}
+
+export function verifyPayOSWebhook(data: unknown, signature?: unknown) {
+  const key = process.env.PAYOS_CHECKSUM_KEY;
+  if (!key || !isPayOSRecord(data)) return false;
+  if (typeof signature !== "string" || signature.length !== 64 || /[^0-9a-f]/.test(signature)) return false;
+
+  const query = payOSWebhookQuery(data);
+  if (query === null) return false;
+  const expected = createHmac("sha256", key).update(query).digest();
+  return timingSafeEqual(expected, Buffer.from(signature, "hex"));
 }
 
 type PayOSPaymentRequestStatus = {

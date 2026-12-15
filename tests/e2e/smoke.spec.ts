@@ -11,17 +11,29 @@ test.describe("core smoke flows", () => {
   });
 
   test("guest can enter a checkout email and open the local demo reading", async ({ page }) => {
+    const purchaseSteps: string[] = [];
+    page.on("response", response => {
+      if (new URL(response.url()).pathname !== "/api/analytics/funnel" || response.status() !== 202) return;
+      const event = response.request().postDataJSON();
+      if (event.tool === "full_reading" && event.placement !== "report_outline") purchaseSteps.push(event.name);
+    });
     const { id } = await createSmokeChart(page, `Guest Checkout ${Date.now()}`);
 
-    const premiumCta = page.getByTestId("premium-reading-cta-bottom");
+    const preview = page.getByRole("region", { name: "Đọc thử bản luận giải chuyên sâu" });
+    const premiumCta = preview.getByRole("button", { name: /199\.000đ/ });
+    await expect(preview.getByText("Căn cứ từ lá số")).toBeVisible();
     await expect(premiumCta).toBeVisible();
+    await premiumCta.scrollIntoViewIfNeeded();
+    await expect.poll(() => purchaseSteps).toContain("full_offer_view");
     await premiumCta.click();
 
     await expect(page.getByTestId("premium-reading-confirm-modal")).toBeVisible();
+    await expect.poll(() => purchaseSteps).toEqual(expect.arrayContaining(["full_offer_click", "full_checkout_open"]));
     await page.getByTestId("premium-reading-confirm-modal").getByRole("textbox", { name: "Email đối soát giao dịch" }).fill(`guest-${Date.now()}@example.com`);
     await page.getByTestId("premium-reading-confirm-submit").click();
 
-    await expect(page).toHaveURL(new RegExp(`/la-so/${id}/nang-cao\\?.*status=demo-paid`));
+    await expect.poll(() => purchaseSteps).toContain("full_checkout_submit");
+    await expect(page).toHaveURL(new RegExp(`/la-so/${id}/nang-cao\\?.*status=demo-paid`), { timeout: 45_000 });
     await expect(page.getByTestId("advanced-reading-page")).toBeVisible();
   });
 

@@ -8,6 +8,11 @@ import {
 } from "@/lib/payos";
 import { isQuanOrderCode, settleQuanWebhook } from "@/lib/tu-vi-quan-payment";
 
+function payOSInteger(value: unknown) {
+  const number = typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value;
+  return typeof number === "number" && Number.isSafeInteger(number) && number >= 0 ? number : null;
+}
+
 export async function POST(request: Request) {
   const payload = await request.json().catch(() => null);
   if (!payload?.data) return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
@@ -17,12 +22,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
   }
 
-  let orderCode: bigint;
-  try {
-    orderCode = BigInt(payload.data.orderCode);
-  } catch {
+  const orderNumber = payOSInteger(payload.data.orderCode);
+  if (!orderNumber) {
     return NextResponse.json({ error: "Invalid orderCode" }, { status: 400 });
   }
+  const amountPaid = payOSInteger(payload.data.amountPaid ?? payload.data.amount ?? 0);
+  if (amountPaid === null) return NextResponse.json({ error: "Invalid amount" }, { status: 400 });
+  const orderCode = BigInt(orderNumber);
 
   const db = getDb();
   if (!db) return NextResponse.json({ ok: true, mode: "demo" });
@@ -34,6 +40,10 @@ export async function POST(request: Request) {
 
   const order = await db.paymentOrder.findUnique({ where: { orderCode } });
   if (!order) return NextResponse.json({ ok: true, ignored: "unknown-order" });
+  if ((order.paymentLinkId && payload.data.paymentLinkId !== order.paymentLinkId) ||
+      (payload.data.currency !== undefined && payload.data.currency !== "VND")) {
+    return NextResponse.json({ ok: true, ignored: "payment-mismatch" });
+  }
 
   const paidStatus =
     payload.data.code === "00" ||
@@ -43,7 +53,7 @@ export async function POST(request: Request) {
       : payload.data.status;
   const isPaid = isPayOSRequestPaid({
     status: paidStatus,
-    amountPaid: Number(payload.data.amountPaid ?? payload.data.amount ?? 0),
+    amountPaid,
     raw: payload.data,
   }, order.amountVnd);
   if (!isPaid) {
@@ -54,8 +64,8 @@ export async function POST(request: Request) {
         const { kind, ...metadataValue } = readingMetadata;
         rawPayload = { raw: payload, [kind]: metadataValue };
       }
-      await db.paymentOrder.update({
-        where: { id: order.id },
+      await db.paymentOrder.updateMany({
+        where: { id: order.id, status: { not: "PAID" } },
         data: {
           status: "FAILED",
           rawPayload,

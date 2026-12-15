@@ -5,6 +5,7 @@ import { useEffect, useRef, type ToggleEvent } from "react";
 import { checkoutFullReadingAction, requestReadingAction } from "@/app/actions";
 import { LoadingSubmitButton } from "@/components/loading-submit-button";
 import { premiumReadingModalId } from "@/components/premium-reading-target";
+import { getClientFunnelSessionId, reportFirstPartyFunnelEvent } from "@/lib/first-party-funnel-client";
 
 type PremiumReadingCtaProps = {
   chartId: string;
@@ -22,6 +23,7 @@ function cashLabel(priceCoins: number) {
 
 function focusCheckoutOnOpen(event: ToggleEvent<HTMLElement>) {
   if (event.newState !== "open") return;
+  reportFirstPartyFunnelEvent("full_checkout_open", { tool: "full_reading", placement: "full_offer_modal" });
   event.currentTarget
     .querySelector<HTMLElement>('[name="email"], [data-testid="premium-reading-confirm-submit"]')
     ?.focus();
@@ -37,11 +39,51 @@ export function PremiumReadingCta({
   openQuanOffer = false,
 }: PremiumReadingCtaProps) {
   const popover = useRef<HTMLElement>(null);
+  const sessionField = useRef<HTMLInputElement>(null);
+  const modalId = premiumReadingModalId(chartId);
   useEffect(() => {
     if (openQuanOffer && popover.current && !popover.current.matches(":popover-open")) popover.current.showPopover?.();
   }, [openQuanOffer]);
+  useEffect(() => {
+    const root = popover.current?.closest("main");
+    if (!root) return;
+
+    const selector = 'button[data-ad-click^="full_offer"][popovertarget]';
+    const matchesOffer = (button: HTMLElement) => button.getAttribute("popovertarget") === modalId;
+    const placement = (button: HTMLElement) => button.dataset.ctaLocation || "report_outline";
+    const onClick = (event: MouseEvent) => {
+      const button = event.target instanceof Element ? event.target.closest<HTMLElement>(selector) : null;
+      if (button && matchesOffer(button)) {
+        reportFirstPartyFunnelEvent("full_offer_click", { tool: "full_reading", placement: placement(button) });
+      }
+    };
+    root.addEventListener("click", onClick, true);
+
+    const observed = new WeakSet<HTMLElement>();
+    const visibility = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.intersectionRatio < 0.5 || !(entry.target instanceof HTMLElement)) continue;
+        reportFirstPartyFunnelEvent("full_offer_view", { tool: "full_reading", placement: placement(entry.target) });
+        visibility?.unobserve(entry.target);
+      }
+    }, { threshold: 0.5 });
+    const observeOffers = () => {
+      for (const button of root.querySelectorAll<HTMLElement>(selector)) {
+        if (!matchesOffer(button) || observed.has(button)) continue;
+        observed.add(button);
+        visibility?.observe(button);
+      }
+    };
+    observeOffers();
+    const mutations = visibility ? new MutationObserver(observeOffers) : null;
+    mutations?.observe(root, { childList: true, subtree: true });
+    return () => {
+      root.removeEventListener("click", onClick, true);
+      visibility?.disconnect();
+      mutations?.disconnect();
+    };
+  }, [modalId, hasAdvancedReading]);
   if (hasAdvancedReading) return null;
-  const modalId = premiumReadingModalId(chartId);
   const hasEnoughCoins = coinBalance >= fullPriceCoins;
 
   return (
@@ -69,6 +111,10 @@ export function PremiumReadingCta({
 
       <form
         action={checkoutFullReadingAction}
+        onSubmit={() => {
+          if (sessionField.current) sessionField.current.value = getClientFunnelSessionId();
+          reportFirstPartyFunnelEvent("full_checkout_submit", { tool: "full_reading", placement: "full_offer_modal" });
+        }}
         className="premium-confirm-actions"
         data-ad-event="begin_checkout"
         data-ad-method="payos"
@@ -77,6 +123,7 @@ export function PremiumReadingCta({
         data-loading-message="Đang mở PayOS..."
       >
         <input type="hidden" name="chartId" value={chartId} />
+        <input ref={sessionField} type="hidden" name="funnel_session_id" />
         {openQuanOffer && <input type="hidden" name="payosOnly" value="1" />}
         {requiresCheckoutEmail ? (
           <label className="premium-confirm-email">

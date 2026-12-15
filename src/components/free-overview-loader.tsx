@@ -2,7 +2,7 @@ import Link from "next/link";
 import { loginModalHref } from "@/components/login-modal-link";
 import { FreeOverviewReadingExperience } from "@/components/free-overview-reading-experience";
 import { FreeOverviewRefreshTrigger } from "@/components/free-overview-refresh-trigger";
-import type { freeLifeTopics } from "@/lib/free-overview-engine";
+import type { buildPaidReadingPreview, freeLifeTopics } from "@/lib/free-overview-engine";
 
 type FreeOverviewPayload = {
   status: "ready" | "fallback";
@@ -21,8 +21,9 @@ export function FreeOverviewLoader({
   isSignedIn = false,
   canReadFullOverview = false,
   canCheckoutFull,
-  priceCoins = 199,
+  priceCoins,
   lifeTopics,
+  paidPreview,
 }: {
   chartId: string;
   fullName: string;
@@ -32,6 +33,7 @@ export function FreeOverviewLoader({
   canCheckoutFull: boolean;
   priceCoins?: number;
   lifeTopics?: ReturnType<typeof freeLifeTopics>;
+  paidPreview?: ReturnType<typeof buildPaidReadingPreview>;
 }) {
   if (!initialOverview?.content) {
     return (
@@ -62,6 +64,7 @@ export function FreeOverviewLoader({
         canCheckoutFull={canCheckoutFull}
         priceCoins={priceCoins}
         lifeTopics={lifeTopics}
+        paidPreview={paidPreview}
       />
 
       {shouldAttemptLlm ? (

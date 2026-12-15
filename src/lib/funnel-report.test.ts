@@ -12,6 +12,7 @@ function event(
     userId: string | null;
     source: string;
     tool: string;
+    resultBand: string;
   }> = {},
 ) {
   return {
@@ -21,11 +22,36 @@ function event(
     userId: overrides.userId ?? null,
     source: overrides.source ?? "organic_search",
     tool: overrides.tool ?? "chart",
+    resultBand: overrides.resultBand ?? null,
     createdAt: new Date(now.getTime() - daysAgo * 86_400_000),
   };
 }
 
 describe("buildAdminFunnelDashboard", () => {
+  it("counts only classified full-reading actors at each purchase step", () => {
+    const mobile = { tool: "full_reading", resultBand: "mobile" };
+    const report = buildAdminFunnelDashboard({
+      now,
+      events: [
+        event("a-view", "full_offer_view", 1, mobile),
+        event("a-view-repeat", "full_offer_view", 1, mobile),
+        event("b-view", "full_offer_view", 1, { ...mobile, resultBand: "desktop", anonymousSessionId: "session-b" }),
+        event("a-click", "full_offer_click", 1, mobile),
+        event("a-open", "full_checkout_open", 1, mobile),
+        event("a-submit", "full_checkout_submit", 1, mobile),
+        event("a-checkout", "checkout", 1, { ...mobile, userId: "user-a" }),
+        event("a-paid", "paid", 1, { ...mobile, userId: "user-a" }),
+        event("b-topup", "paid", 1, { ...mobile, tool: "coin_topup", userId: "user-b" }),
+        event("old-paid", "paid", 1, { tool: "full_reading", userId: "user-c" }),
+      ],
+      payments: [],
+    });
+
+    const steps = report.windows[7].fullReadingPurchase;
+    expect(steps.map(({ mobileActors, desktopActors }) => [mobileActors, desktopActors]))
+      .toEqual([[1, 1], [1, 0], [1, 0], [1, 0], [1, 0], [1, 0]]);
+  });
+
   it("links an anonymous journey to the account without double counting the person", () => {
     const report = buildAdminFunnelDashboard({
       now,

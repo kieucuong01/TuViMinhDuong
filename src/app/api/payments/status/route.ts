@@ -37,6 +37,7 @@ export async function GET(request: Request) {
       coins: true,
       paidAt: true,
       rawPayload: true,
+      attribution: true,
       package: { select: { key: true } },
     },
   });

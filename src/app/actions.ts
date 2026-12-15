@@ -23,7 +23,7 @@ import { normalizeChartAttribution } from "@/lib/chart-attribution";
 import { AUTH_RATE_LIMIT_WINDOW_MS, LOGIN_RATE_LIMIT, checkAuthRateLimit } from "@/lib/rate-limit";
 import { parseChartActionInput, parseFeaturePriceUpdates, parseOperationSettingsInput, parseReadingBundleInput, parseReadingRequestInput, safeNextPath } from "@/lib/action-input";
 import { runCoinTopupCheckout, runFullReadingCheckout, runQuickReadingCheckout } from "@/lib/reading-checkout";
-import { normalizeAnonymousFunnelSessionId, recordAttributedAccountFunnelEvent, recordChartResultFunnelEvent } from "@/lib/funnel-events";
+import { funnelPurchaseDevice, getServerFunnelSessionId, normalizeAnonymousFunnelSessionId, recordAttributedAccountFunnelEvent, recordChartResultFunnelEvent } from "@/lib/funnel-events";
 
 function createChartTimeoutMs(value = process.env.CREATE_CHART_ACTION_TIMEOUT_MS) {
   const parsed = Number(value);
@@ -410,6 +410,8 @@ export async function checkoutFullReadingAction(formData: FormData) {
       chartId,
       buyerEmail,
       requiresCheckoutEmail,
+      device: funnelPurchaseDevice(await headers()),
+      anonymousSessionId: normalizeAnonymousFunnelSessionId(formData.get("funnel_session_id")) ?? await getServerFunnelSessionId(),
       getReturnToken: async () => requiresCheckoutEmail ? createMagicSession(user, "checkout") : null,
     },
   );

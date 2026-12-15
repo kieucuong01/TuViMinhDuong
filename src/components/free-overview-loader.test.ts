@@ -5,6 +5,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { FreeOverviewLoader } from "@/components/free-overview-loader";
 import { parseFreeOverviewSections } from "@/components/free-overview-reading-experience";
+import { generateTuViChart } from "@/lib/chart";
+import { CHART_FIXTURES } from "@/lib/chart.fixtures";
+import { buildPaidReadingPreview } from "@/lib/free-overview-engine";
 
 const loaderSource = readFileSync(fileURLToPath(new URL("./free-overview-loader.tsx", import.meta.url)), "utf8");
 const refreshSource = readFileSync(fileURLToPath(new URL("./free-overview-refresh-trigger.tsx", import.meta.url)), "utf8");
@@ -60,6 +63,69 @@ Bạn hợp môi trường có quyền chủ động.
 };
 
 describe("FreeOverviewLoader seed-first LLM refresh gate", () => {
+  it("shows a chart-grounded reading sample after the final free topic and uses the configured FULL price", () => {
+    const chart = generateTuViChart(CHART_FIXTURES[0].input);
+    const preview = buildPaidReadingPreview(chart);
+    expect(preview).not.toBeNull();
+    const props = {
+      chartId: "chart-1",
+      fullName: chart.input.fullName,
+      initialOverview: structuredOverview,
+      canCheckoutFull: true,
+      priceCoins: 205,
+      paidPreview: preview,
+    };
+    const html = renderToStaticMarkup(createElement(FreeOverviewLoader, props));
+
+    expect(html).toContain('id="doc-thu-ban-chuyen-sau"');
+    expect(html).toContain("Đọc thử bản luận giải chuyên sâu");
+    expect(html).toContain(preview?.evidence);
+    expect(html).toContain(preview?.finding);
+    expect(html.indexOf('id="doc-thu-ban-chuyen-sau"')).toBeGreaterThan(html.indexOf('id="free-insight-4"'));
+    expect(html).toContain("Xem bản chuyên sâu — 205.000đ");
+    expect(html).toContain('data-ad-view="full_offer_bottom_viewed"');
+    expect(html).toContain('data-cta-location="free_overview_bottom"');
+    expect(html).toContain('popoverTarget="premium-confirm-chart-1"');
+
+    const restrictedHtml = renderToStaticMarkup(createElement(FreeOverviewLoader, { ...props, canCheckoutFull: false }));
+    expect(restrictedHtml).not.toContain('id="doc-thu-ban-chuyen-sau"');
+    expect(restrictedHtml).not.toContain(preview?.evidence);
+  });
+
+  it("places the offer after legacy Markdown when no numbered free sections are present", () => {
+    const html = renderToStaticMarkup(createElement(FreeOverviewLoader, {
+      chartId: "chart-1",
+      fullName: "Nguyễn Minh Anh",
+      initialOverview: { ...overview, content: "# Tổng quan\n\nNội dung lưu từ bản cũ." },
+      canCheckoutFull: true,
+    }));
+
+    expect(html).toContain('data-ad-view="full_offer_bottom_viewed"');
+    expect(html.indexOf('id="doc-thu-ban-chuyen-sau"')).toBeGreaterThan(html.indexOf("Nội dung lưu từ bản cũ."));
+  });
+
+  it("changes the preview with the chart and skips it when natal evidence is missing", () => {
+    const firstChart = generateTuViChart(CHART_FIXTURES[0].input);
+    const secondChart = generateTuViChart(CHART_FIXTURES[1].input);
+    const firstPreview = buildPaidReadingPreview(firstChart);
+    const secondPreview = buildPaidReadingPreview(secondChart);
+    expect(firstPreview).not.toBeNull();
+    expect(secondPreview).not.toBeNull();
+    expect(firstPreview?.evidence).not.toBe(secondPreview?.evidence);
+    expect(firstPreview?.finding).not.toBe(secondPreview?.finding);
+    expect(buildPaidReadingPreview({ ...firstChart, palaces: [] })).toBeNull();
+  });
+
+  it("uses another available palace when work and money have no matched natal rule", () => {
+    const chart = generateTuViChart({
+      ...CHART_FIXTURES[0].input,
+      day: 10, month: 2, year: 1980, birthHour: 22,
+    });
+    const preview = buildPaidReadingPreview(chart);
+    expect(preview?.evidence).toMatch(/ở cung Mệnh tại /);
+    expect(preview?.finding).toBeTruthy();
+  });
+
   it("separates evidence and the self-check without repeating them in the narrative", () => {
     const content = `## 1. Năng lực thiên phú (Cung Mệnh)
 
@@ -144,8 +210,9 @@ Hãy viết một việc có thể thử ngay.
     expect(chartPageSource).toContain("fullName={record.chart.input.fullName}");
     expect(chartPageSource).toContain("canReadFullOverview={canReadFullOverview}");
     expect(chartPageSource).toContain("isSignedIn={Boolean(user)}");
-    expect(chartPageSource).toContain("canCheckoutFull={canCheckoutFull}");
-    expect(chartPageSource).toContain("priceCoins={featurePrices?.FULL.priceCoins ?? 199}");
+    expect(chartPageSource).toContain("const canShowPaidPreview = canCheckoutFull && !viewerFullReading;");
+    expect(chartPageSource).toContain("canCheckoutFull={canShowPaidPreview}");
+    expect(chartPageSource).toContain("priceCoins={featurePrices?.FULL.priceCoins ?? FEATURE_PRICES.FULL.priceCoins}");
     expect(chartPageSource).toContain("canReadFullOverview && featurePrices ? <ReadingTabs");
     expect(chartPageSource).toContain("canCheckoutFull && featurePrices ? <PremiumReadingCta");
     expect(loaderSource).not.toContain("detailContent");

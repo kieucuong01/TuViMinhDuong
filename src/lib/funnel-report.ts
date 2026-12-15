@@ -14,6 +14,7 @@ export type FunnelReportEvent = {
   userId: string | null;
   source: string;
   tool: string;
+  resultBand?: string | null;
   createdAt: Date;
 };
 
@@ -35,6 +36,15 @@ const STAGE_LABELS: Record<(typeof FUNNEL_EVENT_NAMES)[number], string> = {
   paid: "Thanh toán",
   reading_complete: "Nhận luận giải",
 };
+
+const FULL_READING_STEPS = {
+  full_offer_view: "Thấy nút mở bản chuyên sâu",
+  full_offer_click: "Bấm nút mở bản chuyên sâu",
+  full_checkout_open: "Mở màn hình xác nhận",
+  full_checkout_submit: "Gửi thông tin thanh toán",
+  checkout: "Tạo đơn PayOS",
+  paid: "PayOS xác nhận đã nhận tiền",
+} as const;
 
 const SOURCE_LABELS: Record<string, string> = {
   ads: "Quảng cáo",
@@ -148,9 +158,18 @@ function buildWindow(
   const previous = events.filter((event) => inRange(event, previousStart, currentStart));
   const currentActors = actorsFor(current, sessionUsers);
   const identifiedActors = Array.from(currentActors).filter((actor) => actor.startsWith("user:")).length;
+  const fullReading = current.filter(event => event.tool === "full_reading");
+  const mobile = fullReading.filter(event => event.resultBand === "mobile");
+  const desktop = fullReading.filter(event => event.resultBand === "desktop");
   return {
     days,
     stages: buildStages(current, previous, sessionUsers),
+    fullReadingPurchase: Object.entries(FULL_READING_STEPS).map(([name, label]) => ({
+      name,
+      label,
+      mobileActors: stageActors(mobile, name as FunnelEventName, sessionUsers),
+      desktopActors: stageActors(desktop, name as FunnelEventName, sessionUsers),
+    })),
     sourceBreakdown: buildBreakdown(current, "source", SOURCE_LABELS, sessionUsers),
     toolBreakdown: buildBreakdown(current, "tool", TOOL_LABELS, sessionUsers),
     identifiedActors,

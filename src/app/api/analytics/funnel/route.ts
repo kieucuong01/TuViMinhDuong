@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { FUNNEL_SESSION_COOKIE, parseClientFunnelEvent, recordFunnelEventBestEffort } from "@/lib/funnel-events";
+import { FUNNEL_SESSION_COOKIE, funnelPurchaseDevice, isFullReadingClientEvent, parseClientFunnelEvent, recordFunnelEventBestEffort } from "@/lib/funnel-events";
 import { checkRateLimit, rateLimitKeyFromHeaders } from "@/lib/rate-limit";
 
 const FUNNEL_RATE_LIMIT = 60;
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
     landingClass: parsed.landingClass || "other",
     tool: parsed.tool || "other",
     placement: parsed.placement,
-    resultBand: parsed.resultBand,
+    resultBand: isFullReadingClientEvent(parsed.name) ? funnelPurchaseDevice(request.headers) : parsed.resultBand,
     dedupeKey: quanOpen ? `quan-open:${parsed.anonymousSessionId}:${vietnamDay}`
       : quanStep ? `quan-step:${parsed.anonymousSessionId}:${vietnamDay}:${parsed.placement}`
         : `client:${parsed.anonymousSessionId}:${parsed.eventId}`,

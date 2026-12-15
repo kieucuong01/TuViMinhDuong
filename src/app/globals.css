@@ -16953,79 +16953,63 @@ summary.chart-reading-jump {
 
 .free-overview-final-offer {
   display: grid;
-  gap: 1rem;
+  gap: 0.85rem;
+  min-width: 0;
   border: 1px solid #fdba74;
   border-radius: 1.15rem;
-  background:
-    radial-gradient(circle at 16% 0%, rgb(251 146 60 / 0.16), transparent 18rem),
-    linear-gradient(135deg, #fff7ed, #fffdf7 58%, #ecfdf5);
+  background: #fff7ed;
   padding: clamp(1rem, 3vw, 1.4rem);
-  box-shadow: 0 18px 48px rgb(124 45 18 / 0.1);
 }
 
 .free-overview-final-offer h2 {
-  margin: 0.75rem 0 0;
+  margin: 0;
   color: #292524;
   font-size: clamp(1.32rem, 3.2vw, 1.85rem);
-  line-height: 1.18;
+  line-height: 1.28;
 }
 
 .free-overview-final-offer p {
-  margin: 0.45rem 0 0;
+  margin: 0;
+  max-width: 68ch;
   color: #57534e;
   font-size: 1rem;
   line-height: 1.7;
 }
 
-.free-overview-final-offer ul {
+.free-overview-sample {
   display: grid;
   gap: 0.55rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.free-overview-final-offer li {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.45rem;
-  color: #3f3a36;
-  font-size: 0.94rem;
-  line-height: 1.55;
-}
-
-.free-overview-final-offer li svg {
-  flex: 0 0 auto;
-  margin-top: 0.15rem;
-  color: #16a34a;
-}
-
-.free-overview-final-offer .free-reading-benefits {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-}
-
-.free-reading-benefits li {
-  padding: 0.8rem;
+  padding: clamp(0.8rem, 2.4vw, 1.15rem);
   border: 1px solid #f3ded0;
   border-radius: 0.75rem;
   background: #fffdfa;
 }
 
-.free-reading-benefits strong {
-  display: block;
-  color: #6f371e;
-  font-size: 1.15rem;
+.free-overview-sample h3 {
+  margin: 0;
+  line-height: 1.4;
 }
 
-.free-overview-final-offer .free-reading-benefits svg {
-  color: #873a1b;
+.free-overview-sample .free-overview-sample-evidence {
+  color: #6b3d25;
+  font-size: 0.95rem;
+}
+
+.free-overview-sample-evidence strong {
+  display: block;
 }
 
 .free-overview-final-cta {
   gap: 0.55rem;
   justify-self: start;
   min-height: 3rem;
+  max-width: 100%;
+  text-align: center;
   box-shadow: 0 14px 30px rgb(234 88 12 / 0.18);
+}
+
+.free-overview-final-cta svg {
+  flex: 0 0 auto;
 }
 
 .free-overview-personalizing {

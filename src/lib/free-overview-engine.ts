@@ -387,6 +387,47 @@ function firstSentence(text: string) {
   return text.match(/^.*?[.!?](?:\s|$)/u)?.[0].trim() || text.trim();
 }
 
+export function buildPaidReadingPreview(chart: TuViChart) {
+  function observe(name: string) {
+    const palace = palaceByName(chart, name);
+    if (!palace) return;
+    const gate = name === "Tài Bạch" && palace.supportStars.find((star) => star === "Tuần" || star === "Triệt");
+    const rule = interpretationRules.find(({ pattern }) => gate
+      ? pattern.kind === "gate" && pattern.palace === name && pattern.gate === gate
+      : pattern.kind === "main-star-palace" && pattern.palace === name && palace.mainStars.includes(pattern.star));
+    if (!rule || (rule.pattern.kind !== "main-star-palace" && rule.pattern.kind !== "gate")) return;
+    const signal = rule.pattern.kind === "gate" ? rule.pattern.gate : rule.pattern.star;
+    const finding = firstSentence(rule.summary)
+      .replace(/^Bạn dễ nhận ra rằng (.)/u, (_, letter: string) => letter.toLocaleUpperCase("vi"));
+    return { name, finding, evidence: `${signal} ở cung ${name} tại ${palace.branch}` };
+  }
+  const observations = [observe("Quan Lộc"), observe("Tài Bạch")].filter(observation => observation !== undefined);
+  if (!observations.length) {
+    const fallback = observe("Mệnh") || chart.palaces.map(palace => observe(palace.name)).find(Boolean);
+    return fallback ? {
+      title: `Đọc sâu một điểm ở cung ${fallback.name}`,
+      finding: fallback.finding,
+      evidence: `${fallback.evidence}.`,
+    } : null;
+  }
+
+  const comparesWorkAndMoney = observations.length === 2;
+  const title = comparesWorkAndMoney
+    ? "Điều bạn làm tốt có được trả xứng đáng?"
+    : observations[0].name === "Quan Lộc" ? "Công việc nào dễ phát huy sở trường của bạn?" : "Cách tạo và giữ tiền phù hợp với bạn";
+  const check = comparesWorkAndMoney
+    ? "Bạn thử nhìn lại một việc đã làm tốt gần đây. Phần nào thực sự giúp bạn tăng thu nhập, và phần nào chỉ khiến bạn bận hơn?"
+    : observations[0].name === "Quan Lộc"
+      ? "Bạn thử đối chiếu với một nhiệm vụ mà đồng nghiệp thường nhờ bạn xử lý. Đó có phải phần việc bạn muốn làm nhiều hơn?"
+      : "Bạn thử so hai nguồn thu gần đây. Khoản nào có thể lặp lại đều đặn mà vẫn xứng với thời gian bạn bỏ ra?";
+
+  return {
+    title,
+    finding: [...observations.map((observation) => observation.finding), check].join(" "),
+    evidence: `${observations.map((observation) => observation.evidence).join(" và ")}.`,
+  };
+}
+
 function renderSection(section: FreeReadingSection, index: number) {
   const block = blockForSignal(section);
   const premiumBullets = [section.premiumHook, ...section.premiumBenefits].map((item) => `- ${item}`).join("\n");

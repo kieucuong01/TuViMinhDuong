@@ -31,6 +31,7 @@ const directOrder = {
   amountVnd: 199000,
   coins: 0,
   paidAt: null,
+  attribution: { tool: "full_reading", device: "mobile" },
   rawPayload: { directReading: { chartId: "chart-1", type: "FULL", scopeKey: "all" } },
   package: null,
 };
@@ -77,6 +78,12 @@ describe("payment status conversion endpoint", () => {
     });
     expect(mocks.getPayOSPaymentRequest).toHaveBeenCalledWith("123");
     expect(mocks.settlePaidOrder).toHaveBeenCalledTimes(1);
+    expect(db.paymentOrder.findUnique).toHaveBeenCalledWith(expect.objectContaining({
+      select: expect.objectContaining({ attribution: true }),
+    }));
+    expect(mocks.settlePaidOrder).toHaveBeenCalledWith(db, expect.objectContaining({
+      attribution: { tool: "full_reading", device: "mobile" },
+    }), expect.anything());
   });
 
   it("calls PayOS again even when the webhook already marked the order paid", async () => {

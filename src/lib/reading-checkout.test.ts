@@ -138,6 +138,20 @@ describe("full reading checkout orchestration", () => {
       }),
     }));
   });
+
+  it("keeps the device and product with the PayOS order for settlement", async () => {
+    const { runFullReadingCheckout } = await import("@/lib/reading-checkout");
+    const { storedPaymentFunnelAttribution } = await import("@/lib/funnel-events");
+    const deps = fullDeps();
+    await runFullReadingCheckout(deps as never, { ...fullInput, device: "mobile" } as never);
+    expect(deps.paymentCreate).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        attribution: expect.objectContaining({ tool: "full_reading", device: "mobile" }),
+      }),
+    }));
+    expect(storedPaymentFunnelAttribution({ source: "direct", tool: "full_reading", device: "mobile" }))
+      .toMatchObject({ tool: "full_reading", device: "mobile" });
+  });
 });
 
 describe("quick reading checkout orchestration", () => {

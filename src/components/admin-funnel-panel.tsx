@@ -127,6 +127,27 @@ export function AdminFunnelPanel({
         })}
       </ol>
 
+      <section className="admin-funnel-breakdown" aria-labelledby="admin-full-reading-purchase">
+        <h3 id="admin-full-reading-purchase">Các bước mua bản chuyên sâu qua PayOS</h3>
+        <p>Số người hoặc phiên ở từng bước trong {initialWindow} ngày, tính từ khi bật đo lường.</p>
+        <div className="admin-table-wrap">
+          <table className="admin-data-table admin-data-table-compact">
+            <thead>
+              <tr><th scope="col">Bước</th><th scope="col">Điện thoại</th><th scope="col">Thiết bị khác</th></tr>
+            </thead>
+            <tbody>
+              {report.fullReadingPurchase.map(step => (
+                <tr key={step.name}>
+                  <th scope="row">{step.label}</th>
+                  <td>{formatInteger(step.mobileActors)}</td>
+                  <td>{formatInteger(step.desktopActors)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <div className="admin-funnel-breakdown-grid">
         <BreakdownTable title="Theo nguồn truy cập" rows={report.sourceBreakdown} />
         <BreakdownTable title="Theo công cụ" rows={report.toolBreakdown} />

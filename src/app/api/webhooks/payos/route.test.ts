@@ -51,7 +51,7 @@ describe("PayOS webhook", () => {
     quanOrder: { updateMany: vi.fn() },
     paymentOrder: {
       findUnique: vi.fn(),
-      update: vi.fn(),
+      updateMany: vi.fn(),
     },
   };
 
@@ -90,7 +90,7 @@ describe("PayOS webhook", () => {
 
     expect(await response.json()).toEqual({ ok: true, idempotent: false });
     expect(mocks.settlePaidOrder).toHaveBeenCalledWith(db, order, expect.any(Object));
-    expect(db.paymentOrder.update).not.toHaveBeenCalled();
+    expect(db.paymentOrder.updateMany).not.toHaveBeenCalled();
     expect(routeSource).not.toContain("generateReading");
   });
 
@@ -117,8 +117,8 @@ describe("PayOS webhook", () => {
       order.amountVnd,
     );
     expect(mocks.settlePaidOrder).not.toHaveBeenCalled();
-    expect(db.paymentOrder.update).toHaveBeenCalledWith({
-      where: { id: order.id },
+    expect(db.paymentOrder.updateMany).toHaveBeenCalledWith({
+      where: { id: order.id, status: { not: "PAID" } },
       data: expect.objectContaining({ status: "FAILED" }),
     });
     expect(await response.json()).toEqual({ ok: true, paid: false });
@@ -128,8 +128,8 @@ describe("PayOS webhook", () => {
     mocks.isPayOSRequestPaid.mockReturnValue(false);
     const { POST } = await import("./route");
     await POST(request({ orderCode: "123", status: "CANCELLED" }));
-    expect(db.paymentOrder.update).toHaveBeenCalledWith({
-      where: { id: "order-1" },
+    expect(db.paymentOrder.updateMany).toHaveBeenCalledWith({
+      where: { id: "order-1", status: { not: "PAID" } },
       data: {
         status: "FAILED",
         rawPayload: {
@@ -145,7 +145,16 @@ describe("PayOS webhook", () => {
     mocks.isPayOSRequestPaid.mockReturnValue(false);
     db.paymentOrder.findUnique.mockResolvedValue({ ...order, status: "PAID", paidAt: new Date() });
     await POST(request({ orderCode: "123", status: "CANCELLED" }));
-    expect(db.paymentOrder.update).not.toHaveBeenCalled();
+    expect(db.paymentOrder.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("ignores a signed notification for a different payment link or currency", async () => {
+    db.paymentOrder.findUnique.mockResolvedValue({ ...order, paymentLinkId: "expected-link" });
+    const { POST } = await import("./route");
+    await POST(request({ orderCode: 123, code: "00", paymentLinkId: "another-link", currency: "VND", amount: 199000 }));
+    await POST(request({ orderCode: 123, code: "00", paymentLinkId: "expected-link", currency: "USD", amount: 199000 }));
+    expect(mocks.settlePaidOrder).not.toHaveBeenCalled();
+    expect(db.paymentOrder.updateMany).not.toHaveBeenCalled();
   });
 
   it("settles the exact signed Tử Vi Quán order once without touching account orders", async () => {

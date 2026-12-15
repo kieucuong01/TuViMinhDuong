@@ -45,6 +45,17 @@ describe("POST /api/analytics/funnel", () => {
     mocks.rateLimitKeyFromHeaders.mockReset().mockReturnValue("analytics:funnel:203.0.113.10");
   });
 
+  it("classifies a premium offer impression from the request device", async () => {
+    const offer = { ...body, name: "full_offer_view", tool: "full_reading", placement: "free_overview_bottom" };
+    const response = await POST(request(offer, { "sec-ch-ua-mobile": "?1" }));
+    expect(response.status).toBe(202);
+    expect(mocks.recordFunnelEventBestEffort).toHaveBeenCalledWith(expect.objectContaining({
+      name: "full_offer_view", tool: "full_reading", resultBand: "mobile", placement: "free_overview_bottom",
+    }));
+    expect((await POST(request({ ...offer, resultBand: "desktop" }))).status).toBe(400);
+    expect((await POST(request({ ...offer, name: "paid" }))).status).toBe(400);
+  });
+
   it("binds identity on the server and accepts a privacy-safe early stage", async () => {
     mocks.getCurrentUser.mockResolvedValue({ id: "user-1", role: "USER" });
 

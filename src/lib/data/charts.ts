@@ -268,6 +268,7 @@ export async function getChart(id: string) {
     input: chart.input as ChartInput,
     chart: chart.chart as TuViChart,
     userId: chart.userId || undefined,
+    creationAttribution: normalizeStoredAttribution(chart.creationAttribution),
     createdAt: chart.createdAt,
   };
   const upgraded = upgradeStoredChart(stored);

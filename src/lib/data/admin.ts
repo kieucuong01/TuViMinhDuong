@@ -51,6 +51,7 @@ export async function getAdminFunnelDashboard(): Promise<AdminFunnelDashboard> {
         userId: true,
         source: true,
         tool: true,
+        resultBand: true,
         createdAt: true,
       },
       orderBy: { createdAt: "asc" },
