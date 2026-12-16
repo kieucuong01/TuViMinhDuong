@@ -1,4 +1,5 @@
 import { ArrowRight, ArrowUp, BriefcaseBusiness, CalendarDays, ChevronRight, CircleUserRound, Coins, HeartHandshake, House } from "lucide-react";
+import Image from "next/image";
 import type { buildPaidReadingPreview, freeLifeTopics } from "@/lib/free-overview-engine";
 import { formatVnd } from "@/lib/format";
 import { FULL_READING_PACKAGES } from "@/lib/full-reading-packages";
@@ -158,6 +159,7 @@ export function FreeOverviewReadingExperience({
   return (
     <div className="free-overview-reading-experience">
       <header className="free-reading-cover">
+        <Image src="/free-reading-cover.webp" alt="" fill sizes="(max-width: 1152px) 100vw, 1080px" />
         <h2>Luận giải của {fullName}</h2>
         <a href="#chu-de-luan-giai">Xem tóm tắt theo chủ đề <ArrowRight size={17} aria-hidden="true" /></a>
       </header>

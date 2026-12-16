@@ -8,13 +8,14 @@ const loadingSubmitSource = readFileSync(fileURLToPath(new URL("../../components
 const adminPageSource = readFileSync(fileURLToPath(new URL("./page.tsx", import.meta.url)), "utf8");
 const pseoPageSource = readFileSync(fileURLToPath(new URL("./tra-cuu/page.tsx", import.meta.url)), "utf8");
 const globalsCss = readFileSync(fileURLToPath(new URL("../globals.css", import.meta.url)), "utf8");
+const adminCss = readFileSync(fileURLToPath(new URL("./admin.css", import.meta.url)), "utf8");
 
 describe("admin priority UX improvements", () => {
   it("uses an admin route class to hide public chrome on admin routes", () => {
     expect(rootLayoutSource).toContain("AdminRouteClassSync");
     expect(globalsCss).toContain(".admin-route .site-header");
     expect(globalsCss).toContain(".admin-route .site-footer");
-    expect(globalsCss).toContain(".admin-shell-bar");
+    expect(adminCss).toContain(".admin-shell-bar");
     expect(adminPageSource).toContain("admin-shell-bar");
     expect(pseoPageSource).toContain("admin-shell-bar");
   });
@@ -29,8 +30,8 @@ describe("admin priority UX improvements", () => {
     expect(adminPageSource).toContain("admin-table-scroll-hint");
     expect(adminPageSource).toContain("admin-user-action-cell sticky-action");
     expect(adminPageSource).toContain("admin-chart-action-cell sticky-action");
-    expect(globalsCss).toContain(".admin-table-wrap.sticky-actions");
-    expect(globalsCss).toContain("position: sticky");
+    expect(adminCss).toContain(".admin-table-wrap.sticky-actions");
+    expect(adminCss).toContain("position: sticky");
   });
 
   it("requires confirmation copy for risky settings and pricing actions", () => {
@@ -47,6 +48,6 @@ describe("admin priority UX improvements", () => {
     expect(pseoPageSource).toContain("htmlFor=\"admin-pseo-status\"");
     expect(pseoPageSource).toContain("admin-pseo-status-pill");
     expect(pseoPageSource).toContain("admin-pseo-actions");
-    expect(globalsCss).toMatch(/\.admin-pseo-layout\s*{[\s\S]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+    expect(adminCss).toMatch(/\.admin-pseo-layout\s*{[\s\S]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
   });
 });

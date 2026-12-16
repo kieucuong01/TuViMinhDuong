@@ -69,7 +69,7 @@ export function FreeOverviewLoader({
 
       {shouldAttemptLlm ? (
         <section className="free-overview-personalizing" role="status" aria-live="polite" data-ad-view="free_overview_loading" data-chart-id={chartId}>
-          <FreeOverviewRefreshTrigger chartId={chartId} shouldRefresh />
+          <FreeOverviewRefreshTrigger key={chartId} chartId={chartId} initialCompletedBlocks={initialOverview.completedBlocks ?? 0} shouldRefresh />
           <div>
             <strong>Đang bổ sung lời giải thích cho từng phần...</strong>
             <span>Bạn có thể đọc ngay nội dung phía trên. Các phần bổ sung sẽ tự cập nhật tại đây.</span>

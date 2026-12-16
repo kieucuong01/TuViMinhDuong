@@ -41,10 +41,10 @@ SECRET_INSIGHT_BA
 
 SECRET_INSIGHT_BỐN`;
 
-async function getOverview(chartId = "chart-1") {
+async function getOverview(chartId = "chart-1", query = "") {
   vi.resetModules();
   const { GET } = await import("./route");
-  return GET(new Request(`http://test.local/api/charts/${chartId}/free-overview`), {
+  return GET(new Request(`http://test.local/api/charts/${chartId}/free-overview${query}`), {
     params: Promise.resolve({ id: chartId }),
   });
 }
@@ -63,6 +63,21 @@ describe("free overview GET route", () => {
       wordCount: 40,
       jobStatus: "completed",
     });
+  });
+
+  it("returns only the public progress fields for polling", async () => {
+    mocks.getFreeOverviewStatus.mockReturnValue({
+      status: "ready", source: "seed-rules", jobStatus: "processing", content: fullContent,
+      completedBlocks: 2, totalBlocks: 5, nextBlockKey: "section_2",
+    });
+
+    const response = await getOverview("chart-1", "?view=progress");
+    expect(await response.json()).toEqual({
+      status: "ready", source: "seed-rules", jobStatus: "processing",
+      completedBlocks: 2, totalBlocks: 5, nextBlockKey: "section_2",
+    });
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(mocks.getCurrentUser).not.toHaveBeenCalled();
   });
 
   it("returns all four free insights to a guest", async () => {

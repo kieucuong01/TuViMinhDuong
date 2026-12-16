@@ -2,12 +2,26 @@ import { expect, test } from "@playwright/test";
 import { adminCredentials, createSmokeChart, loginAsAdmin } from "./helpers";
 
 test.describe("core smoke flows", () => {
-  test("guest can create a free chart and read the basic result", async ({ page }) => {
+  test("guest can create a free chart and read the basic result", async ({ page, isMobile }) => {
     await createSmokeChart(page);
 
     await expect(page.getByTestId("free-reading-panel")).toBeVisible();
     await expect(page.getByTestId("chart-action-panel")).toBeVisible();
     await expect(page.getByTestId("premium-reading-cta-bottom")).toBeVisible();
+
+    const board = page.locator(".chart-board");
+    const boardToggle = page.getByRole("button", { name: "Xem bàn lá số 12 cung" });
+    await expect(board).toHaveCount(1);
+    if (isMobile) {
+      await expect(board).toBeHidden();
+      await boardToggle.click();
+      await expect(board).toBeVisible();
+      await page.getByRole("button", { name: "Thu gọn bàn lá số" }).click();
+      await expect(board).toBeHidden();
+    } else {
+      await expect(board).toBeVisible();
+      await expect(boardToggle).toBeHidden();
+    }
   });
 
   test("guest can enter a checkout email and open the local demo reading", async ({ page }) => {
@@ -103,6 +117,7 @@ test.describe("core smoke flows", () => {
     test.skip(!email || !password, "Set PLAYWRIGHT_ADMIN_EMAIL and PLAYWRIGHT_ADMIN_PASSWORD to run admin smoke.");
 
     await loginAsAdmin(page);
+    await expect(page.locator(".admin-shell-bar")).toHaveCSS("display", "grid");
   });
 
   test("admin can unlock and view a full reading without buying coins", async ({ page }) => {

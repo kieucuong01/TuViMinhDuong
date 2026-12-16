@@ -8,9 +8,10 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 10;
 
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const timer = createPerfTimer();
-  const userPromise = timer.time("getCurrentUser", () => getCurrentUser());
+  const progressOnly = new URL(request.url).searchParams.get("view") === "progress";
+  const userPromise = progressOnly ? null : timer.time("getCurrentUser", () => getCurrentUser());
   const { id } = await params;
   const record = await timer.time("getChart", () => getChart(id));
   if (!record) return NextResponse.json({ error: "Không tìm thấy lá số." }, { status: 404 });
@@ -20,20 +21,23 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     userPromise,
   ]);
   const canReadFullOverview = Boolean(user && (user.role === "ADMIN" || record.userId === user.id));
-  const visibleContent = !canReadFullOverview && overview.status === "ready"
+  const progress = {
+    status: overview.status,
+    source: overview.source,
+    jobStatus: overview.jobStatus,
+    ...(typeof overview.completedBlocks === "number" ? { completedBlocks: overview.completedBlocks } : {}),
+    ...(typeof overview.totalBlocks === "number" ? { totalBlocks: overview.totalBlocks } : {}),
+    ...(overview.nextBlockKey ? { nextBlockKey: overview.nextBlockKey } : {}),
+  };
+  const visibleContent = !progressOnly && !canReadFullOverview && overview.status === "ready"
     ? buildFreeOverviewTeaser(overview.content)
     : overview.content;
-  const visibleOverview = canReadFullOverview
+  const visibleOverview = progressOnly ? progress : canReadFullOverview
     ? overview
     : {
-        status: overview.status,
-        source: overview.source,
-        jobStatus: overview.jobStatus,
+        ...progress,
         ...(overview.status === "ready" ? { model: overview.model, generatedAt: overview.generatedAt } : {}),
         ...(overview.blocks ? { blocks: overview.blocks } : {}),
-        ...(typeof overview.completedBlocks === "number" ? { completedBlocks: overview.completedBlocks } : {}),
-        ...(typeof overview.totalBlocks === "number" ? { totalBlocks: overview.totalBlocks } : {}),
-        ...(overview.nextBlockKey ? { nextBlockKey: overview.nextBlockKey } : {}),
         content: visibleContent,
         wordCount: countVisibleMarkdownWords(visibleContent),
       };

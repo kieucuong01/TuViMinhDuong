@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 const FREE_OVERVIEW_BLOCK_LABELS: Record<string, string> = {
@@ -20,9 +20,14 @@ type FreeOverviewPollPayload = {
   nextBlockKey?: string;
 };
 
-export function FreeOverviewRefreshTrigger({ chartId, shouldRefresh }: { chartId: string; shouldRefresh: boolean }) {
+export function FreeOverviewRefreshTrigger({ chartId, initialCompletedBlocks, shouldRefresh }: {
+  chartId: string;
+  initialCompletedBlocks: number;
+  shouldRefresh: boolean;
+}) {
   const router = useRouter();
   const [statusText, setStatusText] = useState("Đang bổ sung lời giải thích...");
+  const displayedBlocks = useRef(initialCompletedBlocks);
 
   useEffect(() => {
     if (!shouldRefresh) return;
@@ -55,11 +60,13 @@ export function FreeOverviewRefreshTrigger({ chartId, shouldRefresh }: { chartId
       }
 
       try {
-        const response = await fetch(`/api/charts/${encodeURIComponent(chartId)}/free-overview`, {
+        const response = await fetch(`/api/charts/${encodeURIComponent(chartId)}/free-overview?view=progress`, {
           cache: "no-store",
           credentials: "same-origin",
         });
-        const payload = await response.json().catch(() => null) as FreeOverviewPollPayload | null;
+        if (!response.ok) throw new Error("free overview progress unavailable");
+        const payload = await response.json() as FreeOverviewPollPayload;
+        if (cancelled) return;
 
         if (payload?.status === "ready" && payload?.source === "llm") {
           setStatusText("Đã có phần bổ sung, đang cập nhật nội dung...");
@@ -80,17 +87,21 @@ export function FreeOverviewRefreshTrigger({ chartId, shouldRefresh }: { chartId
           await startBlock(nextBlock);
         }
 
-        if (completed > 0 && attempt % 2 === 1) router.refresh();
+        if (!cancelled && completed > displayedBlocks.current) {
+          displayedBlocks.current = completed;
+          router.refresh();
+        }
       } catch {
         if (!cancelled) setStatusText("Kết nối đang chậm. Bạn vẫn có thể đọc nội dung phía trên.");
       }
 
-      timeoutId = setTimeout(() => {
-        void pollUntilReady(attempt + 1);
-      }, 2000);
+      if (!cancelled) {
+        timeoutId = setTimeout(() => {
+          void pollUntilReady(attempt + 1);
+        }, 2000);
+      }
     }
 
-    void startBlock("intro");
     void pollUntilReady();
 
     return () => {

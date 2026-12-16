@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BookOpenText, CalendarRange, Compass, Layers3, ShieldCheck } from "lucide-react";
 import { ChartBoard, MobileChartReader } from "@/components/chart-board";
+import { ResponsiveChartBoard } from "@/components/responsive-chart-board";
 import { getAnyCompletedReading, getCachedReading, getChart, getFeaturePrices, getFreeOverviewStatus, getOperationSettings, getReadingById, getReadingJobByScope } from "@/lib/data";
 import { getCurrentUser, isCheckoutGuestUser, type SessionUser } from "@/lib/auth";
 import { FeedbackActions } from "@/components/feedback-actions";
@@ -249,11 +250,7 @@ export default async function ChartPage({
         <div id="chart-palaces">
           <MobileChartReader chart={record.chart} />
 
-          <div className="chart-frame hidden md:block">
-            <div className="min-w-[980px] md:min-w-0">
-              <ChartBoard chart={record.chart} />
-            </div>
-          </div>
+          <ResponsiveChartBoard><ChartBoard chart={record.chart} /></ResponsiveChartBoard>
         </div>
 
         <DeferredChartActionPanel chartId={id} chart={record.chart} />

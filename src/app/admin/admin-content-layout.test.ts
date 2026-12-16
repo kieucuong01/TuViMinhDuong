@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const adminPageSource = readFileSync(fileURLToPath(new URL("./page.tsx", import.meta.url)), "utf8");
-const globalsCss = readFileSync(fileURLToPath(new URL("../globals.css", import.meta.url)), "utf8");
+const adminCss = readFileSync(fileURLToPath(new URL("./admin.css", import.meta.url)), "utf8");
 
 describe("admin article content layout", () => {
   it("renders current articles as the first full-width CMS surface with pagination", () => {
@@ -22,8 +22,8 @@ describe("admin article content layout", () => {
   });
 
   it("keeps the CMS layout single-column so the article board can use the full screen width", () => {
-    expect(globalsCss).toMatch(/\.admin-cms-grid\s*{[\s\S]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
-    expect(globalsCss).toMatch(/\.admin-article-board\s*{[\s\S]*grid-column:\s*1 \/ -1/);
-    expect(globalsCss).toMatch(/\.admin-article-modal\s*{[\s\S]*position:\s*fixed/);
+    expect(adminCss).toMatch(/\.admin-cms-grid\s*{[\s\S]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+    expect(adminCss).toMatch(/\.admin-article-board\s*{[\s\S]*grid-column:\s*1 \/ -1/);
+    expect(adminCss).toMatch(/\.admin-article-modal\s*{[\s\S]*position:\s*fixed/);
   });
 });

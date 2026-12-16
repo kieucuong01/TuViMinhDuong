@@ -418,15 +418,6 @@ export function MobileChartReader({ chart }: { chart: TuViChart }) {
       <div id="mobile-palaces">
         <PalaceAccordion chart={chart} />
       </div>
-
-      <details className="mobile-full-board">
-        <summary>Xem bàn lá số 12 cung</summary>
-        <div className="chart-frame">
-          <div className="min-w-[980px]">
-            <ChartBoard chart={chart} />
-          </div>
-        </div>
-      </details>
     </section>
   );
 }
