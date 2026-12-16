@@ -20,7 +20,7 @@ Lệnh thứ hai tự thực hiện:
 3. Chạy `npm run lint`, `npm test`, `npm run build`.
 4. Nếu working tree có thay đổi: stage toàn bộ thay đổi hiện tại và commit bằng message đã truyền.
 5. Push `master` lên `origin/master`.
-6. SSH vào VPS, cập nhật checkout nguồn tại `/opt/lasotinhhoa/source` bằng `git fetch` và `git reset --hard` đúng commit vừa push.
+6. SSH vào VPS và cập nhật `/opt/lasotinhhoa/source` bằng `git fetch` và `git merge --ff-only --no-overwrite-ignore` đến đúng commit vừa đẩy. Nếu thư mục đã tồn tại nhưng thiếu Git, sai nhánh, có thay đổi trên tệp đang quản lý hoặc có tệp bị ghi đè, lệnh sẽ dừng để giữ nguyên dữ liệu.
 7. Tạo release sạch từ checkout nguồn, copy `.env*`, chạy `npm ci`, seed và build.
 8. Chuyển `/opt/lasotinhhoa/current`, khởi động lại PM2 `lasotinhhoa`.
 9. Tự rollback nếu app mới không vượt qua health check nội bộ.

@@ -56,6 +56,7 @@ export async function POST(request: Request) {
     resultBand: isFullReadingClientEvent(parsed.name) ? funnelPurchaseDevice(request.headers) : parsed.resultBand,
     dedupeKey: quanOpen ? `quan-open:${parsed.anonymousSessionId}:${vietnamDay}`
       : quanStep ? `quan-step:${parsed.anonymousSessionId}:${vietnamDay}:${parsed.placement}`
+      : parsed.name === "full_offer_feedback" ? `offer-feedback:${parsed.anonymousSessionId}`
         : `client:${parsed.anonymousSessionId}:${parsed.eventId}`,
     ...(quanEvent ? { createdAt: now } : {}),
   });

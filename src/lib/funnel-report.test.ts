@@ -33,6 +33,10 @@ describe("buildAdminFunnelDashboard", () => {
     const report = buildAdminFunnelDashboard({
       now,
       events: [
+        event("a-ready", "full_offer_ready", 1, mobile),
+        event("a-feedback", "full_offer_feedback", 1, { ...mobile, resultBand: "price" }),
+        event("a-feedback-duplicate", "full_offer_feedback", 1, { ...mobile, resultBand: "price" }),
+        event("old-feedback", "full_offer_feedback", 8, { ...mobile, resultBand: "price", anonymousSessionId: "old" }),
         event("a-view", "full_offer_view", 1, mobile),
         event("a-view-repeat", "full_offer_view", 1, mobile),
         event("b-view", "full_offer_view", 1, { ...mobile, resultBand: "desktop", anonymousSessionId: "session-b" }),
@@ -49,7 +53,9 @@ describe("buildAdminFunnelDashboard", () => {
 
     const steps = report.windows[7].fullReadingPurchase;
     expect(steps.map(({ mobileActors, desktopActors }) => [mobileActors, desktopActors]))
-      .toEqual([[1, 1], [1, 0], [1, 0], [1, 0], [1, 0], [1, 0]]);
+      .toEqual([[1, 0], [1, 1], [1, 0], [1, 0], [1, 0], [1, 0], [1, 0]]);
+    expect(report.windows[7].offerFeedback.find(row => row.key === "price")?.sessions).toBe(1);
+    expect(report.windows[28].offerFeedback.find(row => row.key === "price")?.sessions).toBe(2);
   });
 
   it("links an anonymous journey to the account without double counting the person", () => {

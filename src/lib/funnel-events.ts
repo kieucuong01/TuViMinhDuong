@@ -2,6 +2,7 @@ import type { ChartAttribution } from "@/lib/chart-attribution";
 import type { ChartCreationMetadata } from "@/lib/data/contracts";
 import { getDb } from "@/lib/db";
 import { QUAN_STEPS } from "@/lib/tu-vi-quan-measurement";
+import { READING_OFFER_FEEDBACK } from "@/lib/reading-offer";
 
 export const FUNNEL_EVENT_RETENTION_DAYS = 180;
 export const FUNNEL_SESSION_COOKIE = "lsth_funnel_session";
@@ -18,9 +19,9 @@ export const FUNNEL_EVENT_NAMES = [
   "reading_complete",
 ] as const;
 
-const FULL_READING_CLIENT_EVENTS = ["full_offer_view", "full_offer_click", "full_checkout_open", "full_checkout_submit"] as const;
+const FULL_READING_CLIENT_EVENTS = ["full_offer_ready", "full_offer_view", "full_offer_click", "full_checkout_open", "full_checkout_submit"] as const;
 type FullReadingClientEvent = (typeof FULL_READING_CLIENT_EVENTS)[number];
-export type FunnelEventName = (typeof FUNNEL_EVENT_NAMES)[number] | FullReadingClientEvent | "quan_open" | "quan_step";
+export type FunnelEventName = (typeof FUNNEL_EVENT_NAMES)[number] | FullReadingClientEvent | "full_offer_feedback" | "quan_open" | "quan_step";
 export type FunnelDevice = "mobile" | "desktop";
 export const QUAN_TRAFFIC_CHANNELS = ["facebook", "tiktok", "zalo", "youtube", "shared_card"] as const;
 export const QUAN_TRAFFIC_DEVICES = ["mobile", "desktop"] as const;
@@ -73,7 +74,7 @@ export type FunnelEventInput = FunnelAttributionSnapshot & {
 };
 
 export type ClientFunnelEvent = {
-  name: "landing" | "tool_view" | "submit" | "result" | "save_intent" | FullReadingClientEvent | "quan_open" | "quan_step";
+  name: "landing" | "tool_view" | "submit" | "result" | "save_intent" | FullReadingClientEvent | "full_offer_feedback" | "quan_open" | "quan_step";
   eventId: string;
   anonymousSessionId: string;
   source?: FunnelSource;
@@ -83,8 +84,8 @@ export type ClientFunnelEvent = {
   resultBand?: string;
 };
 
-const CLIENT_EVENT_NAMES = new Set<ClientFunnelEvent["name"]>(["landing", "tool_view", "submit", "result", "save_intent", ...FULL_READING_CLIENT_EVENTS, "quan_open", "quan_step"]);
-const FULL_READING_PLACEMENTS = new Set(["free_overview_bottom", "free_overview_sample", "report_outline", "chart_retention", "full_offer_modal"]);
+const CLIENT_EVENT_NAMES = new Set<ClientFunnelEvent["name"]>(["landing", "tool_view", "submit", "result", "save_intent", ...FULL_READING_CLIENT_EVENTS, "full_offer_feedback", "quan_open", "quan_step"]);
+const FULL_READING_PLACEMENTS = new Set(["free_overview_bottom", "free_overview_sample", "free_overview_topic", "report_outline", "chart_retention", "full_offer_modal"]);
 const SOURCES = new Set<FunnelSource>(["ads", "organic_search", "ai", "internal", "referral", "direct", "unknown"]);
 const LANDING_CLASSES = new Set<FunnelLandingClass>(["home", "knowledge", "date_tool", "age_tool", "wealth_tool", "annual_tool", "compatibility_tool", "chart_result", "pricing", "other"]);
 const TOOLS = new Set<FunnelTool>(["chart", "date_finder", "age_compatibility", "age_child", "age_house", "age_business", "age_marriage", "age_vehicle", "wealth", "annual_2026", "compatibility", "full_reading", "coin_topup", "knowledge", "other"]);
@@ -137,7 +138,12 @@ export function parseClientFunnelEvent(value: unknown): ClientFunnelEvent | null
   if (record.resultBand !== undefined && !category(record.resultBand)) return null;
   if (isFullReadingClientEvent(record.name) && (
     record.tool !== "full_reading" || typeof record.placement !== "string" ||
-    !FULL_READING_PLACEMENTS.has(record.placement) || record.resultBand !== undefined
+    (record.name === "full_offer_ready" ? record.placement !== "chart_result" : !FULL_READING_PLACEMENTS.has(record.placement)) ||
+    record.resultBand !== undefined
+  )) return null;
+  if (record.name === "full_offer_feedback" && (
+    record.tool !== "full_reading" || record.placement !== "free_overview_sample" ||
+    typeof record.resultBand !== "string" || !Object.hasOwn(READING_OFFER_FEEDBACK, record.resultBand)
   )) return null;
   if (record.name === "quan_step" && (
     typeof record.placement !== "string" || !Object.hasOwn(QUAN_STEPS, record.placement) ||

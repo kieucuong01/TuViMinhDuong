@@ -56,6 +56,21 @@ describe("POST /api/analytics/funnel", () => {
     expect((await POST(request({ ...offer, name: "paid" }))).status).toBe(400);
   });
 
+  it("accepts an eligible chart and contextual button, and bounds voluntary feedback to one reason per session", async () => {
+    const start = { ...body, tool: "full_reading", name: "full_offer_ready", placement: "chart_result" };
+    expect((await POST(request(start))).status).toBe(202);
+    expect((await POST(request({ ...start, name: "full_offer_click", placement: "free_overview_topic" }))).status).toBe(202);
+    expect((await POST(request({ ...start, placement: "unknown" }))).status).toBe(400);
+    const feedback = { ...start, name: "full_offer_feedback", placement: "free_overview_sample", resultBand: "price" };
+    expect((await POST(request(feedback))).status).toBe(202);
+    expect(mocks.recordFunnelEventBestEffort).toHaveBeenLastCalledWith(expect.objectContaining({
+      resultBand: "price", dedupeKey: `offer-feedback:${body.anonymousSessionId}`,
+    }));
+    expect((await POST(request({ ...feedback, resultBand: "arbitrary_text" }))).status).toBe(400);
+    expect((await POST(request({ ...feedback, tool: "chart" }))).status).toBe(400);
+    expect((await POST(request({ ...feedback, name: "full_offer_click" }))).status).toBe(400);
+  });
+
   it("binds identity on the server and accepts a privacy-safe early stage", async () => {
     mocks.getCurrentUser.mockResolvedValue({ id: "user-1", role: "USER" });
 

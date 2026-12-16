@@ -338,7 +338,9 @@ export default async function ChartPage({
       <Suspense fallback={null}>
         <PaywallPopup />
       </Suspense>
-      <DeferredAssistantWidget chartId={id} initialAccess={assistantAccess} />
+      {!(canShowPaidPreview && visibleFreeOverviewStatus?.content) && (
+        <DeferredAssistantWidget chartId={id} initialAccess={assistantAccess} />
+      )}
     </main>
   );
 }

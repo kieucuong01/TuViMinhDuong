@@ -4,12 +4,7 @@ import Link from "next/link";
 import { Bot, Loader2, Send, X } from "lucide-react";
 import { useState, useTransition } from "react";
 import { premiumReadingModalId } from "@/components/premium-reading-target";
-
-const starterQuestions = [
-  "Điểm mạnh nào tôi nên dùng nhiều hơn trong công việc?",
-  "Tài chính năm nay cần kiểm soát rủi ro gì?",
-  "Thời điểm nào trong năm nên đi chậm lại?",
-];
+import { ASSISTANT_STARTER_QUESTIONS } from "@/lib/reading-offer";
 
 export type AssistantHistoryItem = {
   id: string;
@@ -166,7 +161,7 @@ export function AssistantWidget({
           {canAsk ? (
             <>
               <div className="grid gap-2 px-4 pb-3">
-                {starterQuestions.map((item) => (
+                {ASSISTANT_STARTER_QUESTIONS.map((item) => (
                   <button key={item} type="button" className="assistant-suggestion" onClick={() => ask(item)} disabled={isPending}>
                     {item}
                   </button>

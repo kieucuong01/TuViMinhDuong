@@ -14673,6 +14673,41 @@ button.is-loading:not(.icon-button)::before {
   font-size: 1rem;
 }
 
+.free-reading-preview > p {
+  margin: .25rem 0;
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+.free-reading-topic-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  min-height: 48px;
+  text-align: left;
+  color: #9a3412;
+  font-weight: 750;
+  text-decoration: underline;
+  text-underline-offset: .22em;
+  cursor: pointer;
+}
+
+.free-reading-topic-cta svg {
+  flex: none;
+}
+
+@media (max-width: 390px) {
+  .free-overview-final-offer .free-overview-final-cta {
+    padding-inline: .5rem;
+    font-size: 1rem;
+  }
+
+  .free-overview-final-cta svg,
+  .free-reading-topic-cta svg {
+    display: none;
+  }
+}
+
 .free-overview-reading-experience :is(.chart-reading-jump, summary) {
   min-height: 44px;
 }
@@ -15196,13 +15231,32 @@ summary.chart-reading-jump {
   line-height: 1.4;
 }
 
-.free-overview-sample .free-overview-sample-evidence {
+.free-overview-sample-evidence summary,
+.reading-offer-feedback summary {
+  align-content: center;
+  cursor: pointer;
+  font-weight: 650;
   color: #6b3d25;
   font-size: 0.95rem;
 }
 
-.free-overview-sample-evidence strong {
+.reading-offer-feedback button {
   display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: .5rem;
+  border: 1px solid #e7c9b6;
+  border-radius: .65rem;
+  background: white;
+  color: #44403c;
+  text-align: left;
+  padding: .55rem .8rem;
+  cursor: pointer;
+}
+
+.reading-offer-feedback button:hover,
+.reading-offer-feedback button:focus-visible {
+  border-color: #9a3412;
 }
 
 .free-overview-offer-benefits {

@@ -43,7 +43,8 @@ describe("premium reading package checkout", () => {
     }));
     expect(html).toContain('name="email"');
     expect(html).toContain('type="email"');
-    expect(html).toContain("Dùng để đối soát");
+    expect(html).toContain("Email giúp bạn tìm lại đơn");
+    expect(html).toContain("Thanh toán bằng mã QR qua PayOS");
   });
 
   it("uses the same guest email field for a prepaid group package without login", () => {

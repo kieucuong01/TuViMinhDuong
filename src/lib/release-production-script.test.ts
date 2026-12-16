@@ -35,6 +35,13 @@ describe("production release command", () => {
     expect(releaseScript).toContain("https://lasotinhhoa.vn/kien-thuc-tu-vi");
   });
 
+  it("preserves local article assets and stops when the VPS source cannot fast-forward", () => {
+    expect(releaseScript).not.toContain('rm -rf -- "$SOURCE_DIR"');
+    expect(releaseScript).not.toContain("git reset --hard");
+    expect(releaseScript).toContain('git merge --ff-only --no-overwrite-ignore "$EXPECTED_SHA"');
+    expect(releaseScript).toContain('git archive --format=tar "$EXPECTED_SHA"');
+  });
+
   it("keeps only the active VPS release with no rollback release", () => {
     expect(releaseScript).toContain("RELEASES_TO_KEEP=1");
     expect(releaseScript).toContain(

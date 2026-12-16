@@ -165,7 +165,7 @@ if ($DryRun) {
     Write-Host "skip git commit because working tree is clean"
   }
   Write-Host "git push origin master"
-  Write-Host "SSH to VPS, fetch/reset /opt/lasotinhhoa/source to pushed commit"
+  Write-Host "SSH to VPS, fetch and fast-forward /opt/lasotinhhoa/source to pushed commit"
   Write-Host "VPS release build, symlink switch, PM2 restart, and production smoke"
   Write-Host "npm run pseo:seed on the new VPS release before build"
   Write-Host "npm run seed:interpretations on the new VPS release before build"
@@ -369,19 +369,22 @@ if [ -e "$RELEASE_DIR" ]; then
   exit 1
 fi
 
-if [ -d "$SOURCE_DIR/.git" ]; then
-  cd "$SOURCE_DIR"
-  git remote set-url origin "$REPO_URL"
-else
-  rm -rf -- "$SOURCE_DIR"
-  GIT_CONFIG_GLOBAL=/dev/null git clone --quiet "$REPO_URL" "$SOURCE_DIR"
-  cd "$SOURCE_DIR"
+if [ ! -e "$SOURCE_DIR" ]; then
+  GIT_CONFIG_GLOBAL=/dev/null git clone --quiet --branch master "$REPO_URL" "$SOURCE_DIR"
+elif [ ! -d "$SOURCE_DIR/.git" ]; then
+  echo "Existing VPS source is not a Git checkout. Leaving it intact." >&2
+  exit 1
 fi
+cd "$SOURCE_DIR"
+if [ "$(git branch --show-current)" != master ] || ! git diff --quiet || ! git diff --cached --quiet; then
+  echo "VPS source must be on master with no tracked edits. Leaving it intact." >&2
+  exit 1
+fi
+git remote set-url origin "$REPO_URL"
 
 # This public repo uses HTTPS even when the VPS has SSH URL rules for other projects.
 GIT_CONFIG_GLOBAL=/dev/null git -c safe.directory="$SOURCE_DIR" fetch --quiet origin master
-git checkout --quiet master
-git reset --hard "$EXPECTED_SHA"
+git merge --ff-only --no-overwrite-ignore "$EXPECTED_SHA"
 ACTUAL_SHA="$(git rev-parse HEAD)"
 if [ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]; then
   echo "Expected commit $EXPECTED_SHA but VPS source is $ACTUAL_SHA" >&2

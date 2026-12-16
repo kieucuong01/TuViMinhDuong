@@ -129,7 +129,7 @@ export function AdminFunnelPanel({
 
       <section className="admin-funnel-breakdown" aria-labelledby="admin-full-reading-purchase">
         <h3 id="admin-full-reading-purchase">Các bước mua bản chuyên sâu qua PayOS</h3>
-        <p>Số người hoặc phiên ở từng bước trong {initialWindow} ngày, tính từ khi bật đo lường.</p>
+        <p>Đếm riêng từng bước trong {initialWindow} ngày, bỏ qua lượt của tài khoản quản trị. Bước mở lá số được đo từ khi cập nhật bản đọc thử.</p>
         <div className="admin-table-wrap">
           <table className="admin-data-table admin-data-table-compact">
             <thead>
@@ -146,6 +146,11 @@ export function AdminFunnelPanel({
             </tbody>
           </table>
         </div>
+        <h3>Điều người đọc còn phân vân</h3>
+        <p>Mỗi phiên tính một câu trả lời tự nguyện. Người góp ý vẫn có thể mua sau đó.</p>
+        <ul>
+          {report.offerFeedback.map(row => <li key={row.key}>{row.label} · <strong>{formatInteger(row.sessions)} phiên</strong></li>)}
+        </ul>
       </section>
 
       <div className="admin-funnel-breakdown-grid">

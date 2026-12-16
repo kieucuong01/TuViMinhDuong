@@ -24,6 +24,28 @@ test.describe("core smoke flows", () => {
     }
   });
 
+  test("guest keeps the funnel session, can give feedback and open checkout from a free topic", async ({ page }) => {
+    const events: { name: string; placement: string; resultBand?: string; anonymousSessionId: string }[] = [];
+    // Capture outgoing events in isolation. The demo checkout below exercises the real endpoint.
+    await page.route("**/api/analytics/funnel", route => {
+      events.push(route.request().postDataJSON());
+      return route.fulfill({ status: 202, json: { accepted: true } });
+    });
+    await page.goto("/");
+    await expect.poll(() => events.find(event => event.name === "landing")).toBeDefined();
+    const sessionId = events.find(event => event.name === "landing")!.anonymousSessionId;
+    await expect(page.locator('[name="funnel_session_id"]').first()).toHaveValue(sessionId);
+    await createSmokeChart(page);
+    await expect.poll(() => events.some(event => event.name === "full_offer_ready" && event.anonymousSessionId === sessionId)).toBe(true);
+    await page.getByText("Bạn còn phân vân điều gì?").click();
+    await page.getByRole("button", { name: "Giá cao hơn dự tính" }).click();
+    await expect.poll(() => events.some(event => event.name === "full_offer_feedback" && event.resultBand === "price")).toBe(true);
+    await page.locator('#luan-tinh-duyen [data-cta-location="free_overview_topic"]').click();
+    await expect(page.getByTestId("premium-reading-confirm-modal")).toBeVisible();
+    await expect.poll(() => events.some(event => event.name === "full_offer_click" && event.placement === "free_overview_topic")).toBe(true);
+    expect(events.some(event => ["full_checkout_submit", "paid"].includes(event.name))).toBe(false);
+  });
+
   test("guest can enter a checkout email and open the local demo reading", async ({ page }) => {
     const purchaseSteps: string[] = [];
     page.on("response", response => {
@@ -33,6 +55,7 @@ test.describe("core smoke flows", () => {
     });
     const { id } = await createSmokeChart(page, `Guest Checkout ${Date.now()}`);
 
+    await expect.poll(() => purchaseSteps).toContain("full_offer_ready");
     const readSample = page.getByRole("link", { name: "Đọc thử bản chuyên sâu" });
     await expect(readSample).toBeInViewport();
     await readSample.click();
@@ -42,6 +65,8 @@ test.describe("core smoke flows", () => {
     const premiumCta = preview.getByRole("button", { name: /199\.000/ });
     await expect(preview.getByText("Căn cứ từ lá số")).toBeVisible();
     await expect(preview.getByText(/Mua và xem không cần đăng nhập/)).toBeVisible();
+    await expect(preview.getByText("3 câu hỏi với Cố vấn AI")).toBeVisible();
+    await expect(page.locator(".assistant-fab")).toHaveCount(0);
     await expect(premiumCta).toBeVisible();
     await premiumCta.scrollIntoViewIfNeeded();
     await expect.poll(() => purchaseSteps).toContain("full_offer_view");

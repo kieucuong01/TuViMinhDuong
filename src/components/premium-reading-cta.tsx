@@ -53,6 +53,7 @@ export function PremiumReadingCta({
     if (!showingCheckout) return;
     const root = popover.current?.closest("main");
     if (!root) return;
+    reportFirstPartyFunnelEvent("full_offer_ready", { tool: "full_reading", placement: "chart_result" });
 
     const selector = 'button[data-ad-click^="full_offer"][popovertarget]';
     const matchesOffer = (button: HTMLElement) => button.getAttribute("popovertarget") === modalId;
@@ -161,13 +162,13 @@ export function PremiumReadingCta({
                   placeholder="ban@email.com"
                   required
                 />
-                <small id={`${modalId}-email-help`}>Dùng để đối soát nếu bạn cần tìm lại đơn.</small>
+                <small id={`${modalId}-email-help`}>Email giúp bạn tìm lại đơn khi cần hỗ trợ.</small>
               </div>
             ) : null}
             <LoadingSubmitButton className="btn btn-primary" loadingText="Đang mở PayOS..." data-testid="premium-reading-confirm-submit">
               Thanh toán {formatVnd(activePackage.amountVnd)}
             </LoadingSubmitButton>
-            <p className="premium-confirm-payment-method">Tiếp tục sang PayOS để quét mã QR ngân hàng.</p>
+            <p className="premium-confirm-payment-method">Thanh toán bằng mã QR qua PayOS. Khi nhận được tiền, hệ thống sẽ tạo bài để bạn đọc trên web.</p>
           </form>
         </>
       ) : <p>Thanh toán đang tạm dừng. Bạn có thể quay lại lá số và thử sau.</p>}

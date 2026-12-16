@@ -5,6 +5,8 @@ import { formatVnd } from "@/lib/format";
 import { FULL_READING_PACKAGES } from "@/lib/full-reading-packages";
 import { MarkdownContent } from "@/components/markdown-content";
 import { premiumReadingModalId } from "@/components/premium-reading-target";
+import { ReadingOfferFeedback } from "@/components/reading-offer-feedback";
+import { ASSISTANT_STARTER_QUESTIONS } from "@/lib/reading-offer";
 
 type FreeOverviewSection = {
   number: 1 | 2 | 3 | 4;
@@ -23,6 +25,13 @@ const SECTION_META = {
   3: { navTitle: "Sự nghiệp và công danh", tone: "career", icon: BriefcaseBusiness },
   4: { navTitle: "Vận năm", tone: "timing", icon: CalendarDays },
 } as const;
+
+const CHAPTER_QUESTIONS = {
+  1: "Khi chịu áp lực, bạn thường tự quyết hay nhận lời vì ngại làm người khác thất vọng?",
+  2: "Khoản thu nào đáng để bạn dành thêm thời gian, khoản nào dễ khiến bạn làm nhiều mà giữ lại ít?",
+  3: "Bạn hợp tự quyết công việc hay có người cùng bàn bạc? Khi đổi vai trò, bạn nên hỏi rõ điều gì?",
+  4: "Trong 12 tháng của năm bạn chọn, khi nào nên tập trung vào việc đang làm, khi nào có thể thử hướng mới?",
+};
 
 const LIFE_ICONS = {
   "tinh-duyen": HeartHandshake,
@@ -110,6 +119,22 @@ export function FreeOverviewReadingExperience({
   paidPreview?: ReturnType<typeof buildPaidReadingPreview>;
 }) {
   const sections = parseFreeOverviewSections(content);
+  const price = formatVnd(FULL_READING_PACKAGES[0].amountVnd);
+  function topicOffer(question: string) {
+    if (!canCheckoutFull) return null;
+    return (
+      <div className="free-reading-preview">
+        <strong>Trong bản luận giải 9 chương</strong>
+        <p>{question}</p>
+        <button type="button" className="free-reading-topic-cta"
+          popoverTarget={premiumReadingModalId(chartId)}
+          data-ad-click={remaining === 0 ? "full_offer_context_clicked" : undefined}
+          data-chart-id={chartId} data-cta-location="free_overview_topic">
+          {remaining > 0 ? "Dùng lượt đã mua" : `Xem gói · ${price}`} <ArrowRight size={17} aria-hidden="true" />
+        </button>
+      </div>
+    );
+  }
   const finalOffer = canCheckoutFull && (
     <section id="doc-thu-ban-chuyen-sau" className="free-overview-final-offer" aria-labelledby="free-overview-final-title"
       data-ad-view={remaining === 0 ? "full_offer_bottom_viewed" : undefined} data-chart-id={chartId}>
@@ -120,19 +145,36 @@ export function FreeOverviewReadingExperience({
         <div className="free-overview-sample">
           <h3>{paidPreview.title}</h3>
           <p>{paidPreview.finding}</p>
-          <p className="free-overview-sample-evidence"><strong>Căn cứ từ lá số</strong>{paidPreview.evidence}</p>
+          {paidPreview.moneyExample && (
+            <details className="free-overview-sample-evidence">
+              <summary>Đọc thêm về tiền bạc</summary>
+              <p>{paidPreview.moneyExample}</p>
+            </details>
+          )}
+          <details className="free-overview-sample-evidence">
+            <summary>Căn cứ từ lá số</summary>
+            <p>{paidPreview.evidence}</p>
+          </details>
         </div>
       )}
       <ul className="free-overview-offer-benefits">
-        <li><strong>9 chương theo lá số của bạn</strong>, có công việc, tiền bạc, tình cảm và gia đình.</li>
-        <li><strong>Vận trình 12 tháng</strong> và gợi ý việc nên ưu tiên trong 30–90 ngày tới.</li>
+        <li><strong>9 chương</strong> đối chiếu 12 cung về công việc, tiền bạc và tình cảm.</li>
+        <li>Vận từng tháng và kế hoạch 90 ngày.</li>
       </ul>
+      <details className="free-overview-sample-evidence">
+        <summary>3 câu hỏi với Cố vấn AI</summary>
+        <p>Khi có bài luận, bạn có thể tự đặt câu hỏi về lá số hoặc chọn một trong các câu gợi ý dưới đây.</p>
+        <ul className="free-overview-offer-benefits">
+          {ASSISTANT_STARTER_QUESTIONS.map(question => <li key={question}>{question}</li>)}
+        </ul>
+      </details>
       <button type="button" className="btn btn-primary btn-large free-overview-final-cta"
         popoverTarget={premiumReadingModalId(chartId)} data-ad-click={remaining === 0 ? "full_offer_bottom_clicked" : undefined}
         data-chart-id={chartId} data-cta-location="free_overview_sample">
-        {remaining > 0 ? "Dùng lượt đã mua" : `Chọn gói từ ${formatVnd(FULL_READING_PACKAGES[0].amountVnd)}`} <ArrowRight size={18} aria-hidden="true" />
+        {remaining > 0 ? "Dùng lượt đã mua" : `Mở 9 chương · ${price}`} <ArrowRight size={18} aria-hidden="true" />
       </button>
-      <p className="free-overview-offer-note">{remaining > 0 ? "Dùng 1 lượt để mở bản chuyên sâu cho lá số này." : "Trả một lần, có thể đọc lại. Mua và xem không cần đăng nhập."}</p>
+      <p className="free-overview-offer-note">{remaining > 0 ? "Dùng 1 lượt để mở bản chuyên sâu cho lá số này." : "Giá cho 1 lá số. Trả một lần, đọc lại miễn phí. Mua và xem không cần đăng nhập."}</p>
+      {remaining === 0 && <ReadingOfferFeedback />}
     </section>
   );
 
@@ -202,9 +244,7 @@ export function FreeOverviewReadingExperience({
               <summary>Căn cứ từ lá số</summary>
               <MarkdownContent content={section.evidence} />
             </details>}
-            {canCheckoutFull && section.premiumPreview && (
-              <p className="free-reading-preview">Bản chuyên sâu xem thêm {section.premiumPreview.split("\n").map(line => cleanMarkdownText(line)).filter(Boolean).slice(0, 2).join(" ").replace(/^./u, letter => letter.toLocaleLowerCase("vi"))}</p>
-            )}
+            {topicOffer(CHAPTER_QUESTIONS[section.number])}
             <a className="chart-reading-jump" href="#chu-de-luan-giai"><ArrowUp size={16} aria-hidden="true" /> Về danh sách chủ đề</a>
           </section>
         );
@@ -221,7 +261,7 @@ export function FreeOverviewReadingExperience({
               <summary>Căn cứ từ lá số</summary>
               <p>{topic.evidence}</p>
             </details>}
-            {canCheckoutFull && <p className="free-reading-preview">{topic.deeper}</p>}
+            {topicOffer(topic.deeper)}
             <a className="chart-reading-jump" href="#chu-de-luan-giai"><ArrowUp size={16} aria-hidden="true" /> Về danh sách chủ đề</a>
           </section>
         );

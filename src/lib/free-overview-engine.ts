@@ -32,15 +32,15 @@ export function freeLifeTopics(chart: TuViChart) {
   return ([
     {
       id: "tinh-duyen", palace: "Phu Thê", title: "Tình duyên",
-      deeper: "Bản chuyên sâu đọc thêm Phu Thê cùng Mệnh và Phúc Đức để xem điều bạn cần ở một mối quan hệ và cách hai người có thể trao đổi khi khác ý.",
+      deeper: "Khi hai người bất đồng, bạn cần được lắng nghe hay cần cùng tìm cách giải quyết? Bài luận đối chiếu cung Phu Thê với Mệnh và Phúc Đức.",
     },
     {
       id: "gia-dinh", palace: "Phúc Đức", title: "Gia đình",
-      deeper: "Bản chuyên sâu đi thêm vào Phụ Mẫu và Điền Trạch để bạn đối chiếu kỳ vọng của người thân, cách chia trách nhiệm và chuyện ổn định chỗ ở.",
+      deeper: "Khi chuyện nhà dồn về một người, bạn có thể chia lại trách nhiệm thế nào? Bài luận xem thêm cung Phụ Mẫu và Điền Trạch.",
     },
     {
       id: "cong-viec", palace: "Quan Lộc", title: "Sự nghiệp và công danh",
-      deeper: "Bản chuyên sâu đối chiếu Quan Lộc với Mệnh và Tài Bạch để xem môi trường làm việc, đường phát triển và cách tạo thu nhập có hỗ trợ nhau hay không.",
+      deeper: "Môi trường nào giúp bạn phát huy sở trường mà vẫn có thu nhập phù hợp? Bài luận đối chiếu Quan Lộc với Mệnh và Tài Bạch.",
     },
   ] as const).map(topic => {
     const palace = chart.palaces.find(item => item.name === topic.palace);
@@ -387,6 +387,43 @@ function firstSentence(text: string) {
   return text.match(/^.*?[.!?](?:\s|$)/u)?.[0].trim() || text.trim();
 }
 
+// Concrete examples of the existing palace rules, kept separate from the free summaries.
+const workExamples: Record<string, string> = {
+  "Tử Vi": "Nếu cả nhóm thường chờ bạn phân việc, điều đáng ghi nhận là cách bạn giúp mọi người phối hợp, kể cả khi người khác hoàn thành phần cuối.",
+  "Liêm Trinh": "Nếu bạn phát hiện một điều khoản sai trước khi ký, phần việc có giá trị nhất của bạn có thể là lần cả nhóm tránh được việc phải làm lại.",
+  "Thiên Đồng": "Một khách hàng khó tính vẫn muốn quay lại làm việc với bạn. Hãy để ý cách bạn lắng nghe và điều chỉnh đề nghị ban đầu.",
+  "Vũ Khúc": "Khi trao đổi về khối lượng công việc, bạn có thể lấy một ví dụ cụ thể như số đơn xử lý được trong cùng một buổi trước và sau khi bạn nhận việc.",
+  "Thái Dương": "Nếu mọi người thường nhờ bạn đứng ra giải thích quyết định khó, hãy nhìn vào việc cả nhóm làm được sau buổi trao đổi ấy.",
+  "Thiên Cơ": "Khi đồng nghiệp liên tục nhờ bạn gỡ cùng một lỗi, việc đáng dành thời gian có thể là sửa cách làm để lỗi ấy ít lặp lại.",
+  "Thiên Phủ": "Khi một dự án kết thúc đúng hạn, ít ai thấy những lần bạn âm thầm sắp lại lịch và cân đối chi phí để công việc không bị gián đoạn.",
+  "Thái Âm": "Bạn có thể nhận ra một yêu cầu khách hàng chưa nói thành lời. Một câu hỏi đúng lúc đôi khi giúp hai bên tránh cả tuần sửa lại.",
+  "Tham Lang": "Khi nhiều người hỏi bạn về cùng một dịch vụ mới, hãy phân biệt lời khen xã giao với nhu cầu đủ rõ để họ hẹn lần thứ hai.",
+  "Cự Môn": "Khi hai người hiểu khác nhau về một lời hứa, sở trường của bạn có thể nằm ở câu hỏi giúp họ thống nhất thế nào là làm xong.",
+  "Thiên Tướng": "Nếu hay đứng giữa khách hàng và đồng nghiệp, bạn có thể giúp đôi bên thống nhất ai chịu trách nhiệm trước khi nhận thêm việc.",
+  "Thiên Lương": "Khi người mới thường tìm bạn trước một quyết định khó, kinh nghiệm giúp họ tránh sai sót cũng là một phần đóng góp của bạn.",
+  "Thất Sát": "Bạn có thể rất nhanh khi xử lý việc gấp. Hãy nhìn lại sau mỗi lần chữa cháy, bạn có được quyền sửa nguyên nhân khiến việc ấy lặp lại không?",
+  "Phá Quân": "Nếu cách làm cũ khiến mọi người mất cả buổi nhập lại số liệu, một lần thử bỏ bước thừa có thể cho thấy rõ sở trường cải tiến của bạn.",
+};
+
+const moneyExamples: Record<string, string> = {
+  "Tử Vi": "Khi nhận thêm trách nhiệm, hãy hỏi ai quyết định ngân sách và khoản nào được tính vào thu nhập của bạn.",
+  "Liêm Trinh": "Một việc có mức phí tốt vẫn có thể làm bạn hụt thu nếu hai bên chưa thống nhất số lần sửa và thời điểm trả tiền.",
+  "Thiên Đồng": "Khách quý sự tận tình của bạn, nhưng nếu lần nào cũng hỗ trợ thêm ngoài giờ, hãy tính cả thời gian đó khi nhận lời.",
+  "Vũ Khúc": "Hai việc có thể trả cùng một khoản. Sau khi trừ thời gian chuẩn bị và chi phí đi lại, việc nào còn đáng để nhận lần nữa?",
+  "Thái Dương": "Hãy nhớ lại lần gần nhất có người tìm đến vì từng nghe bạn giải thích một vấn đề. Họ sẵn lòng trả phí cho phần nào?",
+  "Thiên Cơ": "Nếu nhiều người cùng nhờ bạn xử lý một việc, thử mô tả rõ kết quả, thời gian và mức phí cho một lần làm trọn vẹn.",
+  "Thiên Phủ": "Bạn coi trọng khoản dự phòng nên dễ chần chừ khi muốn học thêm. Nếu đã để riêng học phí mà vẫn do dự, hãy xem bạn sẽ dùng kỹ năng mới vào việc nào.",
+  "Thái Âm": "Hãy nhìn lại một khách hàng quay lại lần hai. Chi tiết nhỏ nào bạn đã chăm chút khiến họ muốn tiếp tục trả phí?",
+  "Tham Lang": "Một lời mời hợp tác có thể rất hấp dẫn. Bạn thử hỏi đã có ai thực sự đặt hàng và phần thu nhập của mình được tính thế nào.",
+  "Cự Môn": "Nếu người khác thường nhờ bạn xem lại thỏa thuận, hãy tính cả thời gian đọc và chuẩn bị trước cuộc trao đổi khi báo phí.",
+  "Thiên Tướng": "Khi đứng ra lo việc chung, bạn có thể vô tình ứng tiền thay cả nhóm. Hãy thống nhất ai hoàn lại khoản nào và vào ngày nào.",
+  "Thiên Lương": "Nếu người khác thường quay lại để hỏi ý kiến, hãy phân biệt một lần giúp nhanh với việc theo sát cả quá trình cần thỏa thuận phí từ đầu.",
+  "Thất Sát": "Một việc gấp có thể trả cao hơn thường lệ. Nếu phải bỏ hai lịch hẹn khác để nhận việc, phần chênh lệch còn đáng bao nhiêu?",
+  "Phá Quân": "Khi muốn thử nguồn thu mới, hãy so lần đầu được trả tiền với lần có người quay lại đặt tiếp. Hai mốc ấy cho bạn thông tin rất khác nhau.",
+  "Tuần": "Nếu khách hẹn trả tiền sau khi xong việc, bạn xoay xở ra sao trong thời gian chờ? Thử thỏa thuận một lần nghiệm thu nhỏ trước.",
+  "Triệt": "Nếu một hợp đồng dừng giữa chừng, phần bạn đã làm sẽ được trả thế nào? Đây là điều đáng hỏi trước khi dành cả tháng cho dự án.",
+};
+
 export function buildPaidReadingPreview(chart: TuViChart) {
   function observe(name: string) {
     const palace = palaceByName(chart, name);
@@ -397,9 +434,9 @@ export function buildPaidReadingPreview(chart: TuViChart) {
       : pattern.kind === "main-star-palace" && pattern.palace === name && palace.mainStars.includes(pattern.star));
     if (!rule || (rule.pattern.kind !== "main-star-palace" && rule.pattern.kind !== "gate")) return;
     const signal = rule.pattern.kind === "gate" ? rule.pattern.gate : rule.pattern.star;
-    const finding = firstSentence(rule.summary)
-      .replace(/^Bạn dễ nhận ra rằng (.)/u, (_, letter: string) => letter.toLocaleUpperCase("vi"));
-    return { name, finding, evidence: `${signal} ở cung ${name} tại ${palace.branch}` };
+    const example = name === "Quan Lộc" ? workExamples[signal] : name === "Tài Bạch" ? moneyExamples[signal] : undefined;
+    const finding = example ?? firstSentence(rule.strengthText);
+    return { name, signal, finding, evidence: `${signal} ở cung ${name} tại ${palace.branch}` };
   }
   const observations = [observe("Quan Lộc"), observe("Tài Bạch")].filter(observation => observation !== undefined);
   if (!observations.length) {
@@ -411,19 +448,10 @@ export function buildPaidReadingPreview(chart: TuViChart) {
     } : null;
   }
 
-  const comparesWorkAndMoney = observations.length === 2;
-  const title = comparesWorkAndMoney
-    ? "Điều bạn làm tốt có được trả xứng đáng?"
-    : observations[0].name === "Quan Lộc" ? "Công việc nào dễ phát huy sở trường của bạn?" : "Cách tạo và giữ tiền phù hợp với bạn";
-  const check = comparesWorkAndMoney
-    ? "Bạn thử nhìn lại một việc đã làm tốt gần đây. Phần nào thực sự giúp bạn tăng thu nhập, và phần nào chỉ khiến bạn bận hơn?"
-    : observations[0].name === "Quan Lộc"
-      ? "Bạn thử đối chiếu với một nhiệm vụ mà đồng nghiệp thường nhờ bạn xử lý. Đó có phải phần việc bạn muốn làm nhiều hơn?"
-      : "Bạn thử so hai nguồn thu gần đây. Khoản nào có thể lặp lại đều đặn mà vẫn xứng với thời gian bạn bỏ ra?";
-
   return {
-    title,
-    finding: [...observations.map((observation) => observation.finding), check].join(" "),
+    title: `${observations[0].signal} ở cung ${observations[0].name}`,
+    finding: observations[0].finding,
+    moneyExample: observations[1]?.finding,
     evidence: `${observations.map((observation) => observation.evidence).join(" và ")}.`,
   };
 }

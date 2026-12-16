@@ -6,6 +6,7 @@ import type {
   AdminFunnelWindowDays,
 } from "@/lib/data/contracts";
 import { FUNNEL_EVENT_NAMES, type FunnelEventName } from "@/lib/funnel-events";
+import { READING_OFFER_FEEDBACK } from "@/lib/reading-offer";
 
 export type FunnelReportEvent = {
   id: string;
@@ -38,6 +39,7 @@ const STAGE_LABELS: Record<(typeof FUNNEL_EVENT_NAMES)[number], string> = {
 };
 
 const FULL_READING_STEPS = {
+  full_offer_ready: "Mở lá số có thể mua bản chuyên sâu",
   full_offer_view: "Thấy nút mở bản chuyên sâu",
   full_offer_click: "Bấm nút mở bản chuyên sâu",
   full_checkout_open: "Mở màn hình xác nhận",
@@ -159,11 +161,16 @@ function buildWindow(
   const currentActors = actorsFor(current, sessionUsers);
   const identifiedActors = Array.from(currentActors).filter((actor) => actor.startsWith("user:")).length;
   const fullReading = current.filter(event => event.tool === "full_reading");
+  const feedback = fullReading.filter(event => event.name === "full_offer_feedback" && event.anonymousSessionId);
   const mobile = fullReading.filter(event => event.resultBand === "mobile");
   const desktop = fullReading.filter(event => event.resultBand === "desktop");
   return {
     days,
     stages: buildStages(current, previous, sessionUsers),
+    offerFeedback: Object.entries(READING_OFFER_FEEDBACK).map(([key, label]) => ({
+      key, label,
+      sessions: new Set(feedback.filter(event => event.resultBand === key).map(event => event.anonymousSessionId)).size,
+    })),
     fullReadingPurchase: Object.entries(FULL_READING_STEPS).map(([name, label]) => ({
       name,
       label,

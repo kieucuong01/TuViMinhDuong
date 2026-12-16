@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { getClientFunnelSessionId } from "@/lib/first-party-funnel-client";
 
 type AttributionFields = {
   utm_source: string;
@@ -59,7 +60,7 @@ function fieldsFromLocation(defaults: ChartAttributionFieldsProps = {}) {
     source_slug: sourceSlug,
     entry_article: clean(params.get("entry_article") || defaults.entryArticle || sourceSlug, 160),
     cta_location: clean(params.get("cta_location") || defaults.ctaLocation || "", 120),
-    funnel_session_id: clean(window.sessionStorage.getItem("lsth-funnel-session"), 64),
+    funnel_session_id: getClientFunnelSessionId(),
   };
 }
 
@@ -88,7 +89,7 @@ export function ChartAttributionFields({ sourceSlug, entryArticle, ctaLocation }
       if (hasExplicitCurrentSignal(current)) {
         window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(current));
       } else if (stored && hasSignal(stored)) {
-        firstTouch = { ...EMPTY_FIELDS, ...stored };
+        firstTouch = { ...EMPTY_FIELDS, ...stored, funnel_session_id: current.funnel_session_id };
       } else {
         window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(current));
       }

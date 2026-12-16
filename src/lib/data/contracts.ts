@@ -177,6 +177,7 @@ export type AdminFunnelWindow = {
   days: AdminFunnelWindowDays;
   stages: AdminFunnelStage[];
   fullReadingPurchase: { name: string; label: string; mobileActors: number; desktopActors: number }[];
+  offerFeedback: { key: string; label: string; sessions: number }[];
   sourceBreakdown: AdminFunnelBreakdownRow[];
   toolBreakdown: AdminFunnelBreakdownRow[];
   identifiedActors: number;

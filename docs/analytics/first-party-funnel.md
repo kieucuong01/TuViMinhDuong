@@ -56,3 +56,11 @@ In the admin overview, the PayOS purchase table compares phones and other device
 
 The preview flow records a button impression when at least half of a purchase button enters the viewport, button clicks, confirmation popover opens, and PayOS form submits. Using a report already included in a paid package produces no purchase-funnel events. The first-party endpoint classifies the device from request headers and stores only the category in the event's result band. A successful PayOS checkout stores the same category on the order and links the checkout to the existing funnel session when available. Verified settlement uses the order's saved category, including when payment is confirmed by webhook without a browser return. Historical events without a device category are excluded from this table.
 
+From the launch of the revised preview, `full_offer_ready` counts eligible chart pages on which the purchase controls mounted. The form initializes the same tab session as the client tracker even on first load. Older chart results may lack a session ID and cannot be matched retroactively. The dashboard excludes events tied to an admin account. Anonymous tests remain indistinguishable from other anonymous sessions.
+
+Separate the sample (`free_overview_sample`), inline topics (`free_overview_topic`, no topic stored) and chapter list (`report_outline`) when investigating button clicks. The table counts each actor once per step across placements. A click opens package selection without committing a purchase.
+
+Optional `full_offer_feedback` records the first fixed-choice answer per tab session in `resultBand`, separately from device-based purchase steps. It takes no free text. Responses can precede a later purchase and only represent readers who chose to respond.
+
+Compare complete post-launch weeks against one another. Track eligible sessions reaching an offer, offer viewers who click, clicks that lead to an order, and verified paid orders per eligible session. Use linked sessions and server orders for conversion rates. The dashboard's independent stage counts can include return visits or delayed payments. Do not use a pre-launch week as a baseline for steps that did not exist yet.
+

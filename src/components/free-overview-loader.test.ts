@@ -83,7 +83,11 @@ describe("FreeOverviewLoader seed-first LLM refresh gate", () => {
     const samplePosition = html.indexOf('id="doc-thu-ban-chuyen-sau"');
     expect(samplePosition).toBeGreaterThan(html.indexOf('id="chu-de-luan-giai"'));
     expect(samplePosition).toBeLessThan(html.indexOf('id="free-insight-1"'));
-    expect(html).toMatch(/Chọn gói từ 199\.000\s*₫/);
+    expect(html).toMatch(/Mở 9 chương · 199\.000\s*₫/);
+    expect(html).toContain("Bạn còn phân vân điều gì?");
+    expect(html).toContain("3 câu hỏi với Cố vấn AI");
+    expect(html).toContain("Điểm mạnh nào tôi nên dùng nhiều hơn trong công việc?");
+    expect(html.match(/data-cta-location="free_overview_topic"/g)).toHaveLength(4);
     expect(html).toContain('data-ad-view="full_offer_bottom_viewed"');
     expect(html).toContain('data-cta-location="free_overview_sample"');
     expect(html).toContain('popoverTarget="premium-confirm-chart-1"');
@@ -91,11 +95,29 @@ describe("FreeOverviewLoader seed-first LLM refresh gate", () => {
     const restrictedHtml = renderToStaticMarkup(createElement(FreeOverviewLoader, { ...props, canCheckoutFull: false }));
     expect(restrictedHtml).not.toContain('id="doc-thu-ban-chuyen-sau"');
     expect(restrictedHtml).not.toContain(preview?.evidence);
+    expect(restrictedHtml).not.toContain("free_overview_topic");
+    expect(restrictedHtml).not.toContain("Bạn còn phân vân điều gì?");
 
     const redemptionHtml = renderToStaticMarkup(createElement(FreeOverviewLoader, { ...props, remaining: 2 }));
     expect(redemptionHtml).toContain("Dùng lượt đã mua");
     expect(redemptionHtml).not.toContain("full_offer_bottom_viewed");
     expect(redemptionHtml).not.toContain("full_offer_bottom_clicked");
+    expect(redemptionHtml).not.toContain("full_offer_context_clicked");
+    expect(redemptionHtml).not.toContain("Bạn còn phân vân điều gì?");
+    expect(redemptionHtml).not.toContain("199.000");
+  });
+
+  it("illustrates a decision instead of repeating the free summary for a money-only match", () => {
+    const chart = generateTuViChart(CHART_FIXTURES[0].input);
+    const preview = buildPaidReadingPreview({
+      ...chart,
+      palaces: chart.palaces.map(palace => ({
+        ...palace, mainStars: palace.name === "Tài Bạch" ? ["Thiên Phủ"] : [], supportStars: [],
+      })),
+    });
+    expect(preview?.evidence).toContain("Thiên Phủ ở cung Tài Bạch");
+    expect(preview?.finding).toContain("học phí");
+    expect(preview?.finding).not.toContain("Bạn thường có năng lực giữ tiền");
   });
 
   it("places the offer after legacy Markdown when no numbered free sections are present", () => {
@@ -199,7 +221,7 @@ Hãy viết một việc có thể thử ngay.
     expect(html).toContain('data-ad-view="free_overview_section_viewed"');
     expect(html).not.toContain("[Block Nội dung");
     expect(html).not.toContain('href="#personal-report-outline"');
-    expect(html).toMatch(/Chọn gói từ 199\.000\s*₫/);
+    expect(html).toMatch(/Mở 9 chương · 199\.000\s*₫/);
     expect(html).toContain('data-ad-click="full_offer_bottom_clicked"');
     expect(html).not.toContain("free-overview-typing-cursor");
   });
