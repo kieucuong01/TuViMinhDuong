@@ -84,7 +84,7 @@ export type ClientFunnelEvent = {
 };
 
 const CLIENT_EVENT_NAMES = new Set<ClientFunnelEvent["name"]>(["landing", "tool_view", "submit", "result", "save_intent", ...FULL_READING_CLIENT_EVENTS, "quan_open", "quan_step"]);
-const FULL_READING_PLACEMENTS = new Set(["free_overview_bottom", "report_outline", "chart_retention", "full_offer_modal"]);
+const FULL_READING_PLACEMENTS = new Set(["free_overview_bottom", "free_overview_sample", "report_outline", "chart_retention", "full_offer_modal"]);
 const SOURCES = new Set<FunnelSource>(["ads", "organic_search", "ai", "internal", "referral", "direct", "unknown"]);
 const LANDING_CLASSES = new Set<FunnelLandingClass>(["home", "knowledge", "date_tool", "age_tool", "wealth_tool", "annual_tool", "compatibility_tool", "chart_result", "pricing", "other"]);
 const TOOLS = new Set<FunnelTool>(["chart", "date_finder", "age_compatibility", "age_child", "age_house", "age_business", "age_marriage", "age_vehicle", "wealth", "annual_2026", "compatibility", "full_reading", "coin_topup", "knowledge", "other"]);

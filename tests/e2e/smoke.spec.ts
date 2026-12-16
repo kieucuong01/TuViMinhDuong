@@ -19,25 +19,36 @@ test.describe("core smoke flows", () => {
     });
     const { id } = await createSmokeChart(page, `Guest Checkout ${Date.now()}`);
 
+    const readSample = page.getByRole("link", { name: "Đọc thử bản chuyên sâu" });
+    await expect(readSample).toBeInViewport();
+    await readSample.click();
+    await expect(page).toHaveURL(/#doc-thu-ban-chuyen-sau$/);
     const preview = page.getByRole("region", { name: "Đọc thử bản luận giải chuyên sâu" });
+    await expect(preview.getByRole("heading", { level: 2 })).toBeInViewport();
     const premiumCta = preview.getByRole("button", { name: /199\.000/ });
     await expect(preview.getByText("Căn cứ từ lá số")).toBeVisible();
+    await expect(preview.getByText(/Mua và xem không cần đăng nhập/)).toBeVisible();
     await expect(premiumCta).toBeVisible();
     await premiumCta.scrollIntoViewIfNeeded();
     await expect.poll(() => purchaseSteps).toContain("full_offer_view");
     await premiumCta.click();
 
     const modal = page.getByTestId("premium-reading-confirm-modal");
+    const payButton = modal.getByTestId("premium-reading-confirm-submit");
     await expect(modal).toBeVisible();
+    await expect(payButton).toBeInViewport({ ratio: 1 });
     await expect.poll(() => purchaseSteps).toEqual(expect.arrayContaining(["full_offer_click", "full_checkout_open"]));
     await modal.getByRole("radio", { name: /Gia đình/ }).check();
     await expect(modal.getByText(/2 lượt còn lại/)).toBeVisible();
+    await expect(payButton).toHaveText(/499\.000/);
     await modal.getByRole("radio", { name: /Nhóm/ }).check();
     await expect(modal.getByText(/5 lượt còn lại/)).toBeVisible();
+    await expect(payButton).toHaveText(/799\.000/);
     await expect(modal.getByRole("textbox", { name: /Email giao dịch/ })).toBeVisible();
     await modal.getByRole("radio", { name: /Cá nhân/ }).check();
+    await expect(payButton).toHaveText(/199\.000/);
     await modal.getByRole("textbox", { name: /Email giao dịch/ }).fill(`guest-${Date.now()}@example.com`);
-    await page.getByTestId("premium-reading-confirm-submit").click();
+    await payButton.click();
 
     await expect.poll(() => purchaseSteps).toContain("full_checkout_submit");
     await expect(page).toHaveURL(new RegExp(`/la-so/${id}/nang-cao\\?.*status=demo-paid`), { timeout: 45_000 });

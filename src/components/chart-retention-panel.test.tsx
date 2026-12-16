@@ -12,11 +12,11 @@ describe("ChartRetentionPanel", () => {
     const markup = renderToStaticMarkup(
       <ChartRetentionPanel chartId="chart-1" isSignedIn={false} canCheckoutFull hasAdvancedReading={false} />,
     );
-    expect(markup).toContain("Giữ lại lá số này để xem tiếp khi cần");
+    expect(markup).toContain("Lưu lá số vào tài khoản");
     expect(markup).toContain("Đăng nhập để lưu lá số");
     expect(markup).toContain("login=1");
     expect(markup).toContain('data-ad-click="login_gate_clicked"');
-    expect(markup.match(/class="btn btn-primary/g)).toHaveLength(1);
+    expect(markup.match(/class="btn btn-ghost/g)).toHaveLength(1);
   });
 
   it("lets a paid owner resume the completed reading", () => {

@@ -122,12 +122,16 @@ export function FreeOverviewReadingExperience({
           <p className="free-overview-sample-evidence"><strong>Căn cứ từ lá số</strong>{paidPreview.evidence}</p>
         </div>
       )}
-      <p>Bản đầy đủ có <strong>9 chương</strong>, phân tích <strong>12 tháng</strong>, kế hoạch 30–90 ngày và <strong>3 câu hỏi</strong> với Cố vấn AI. Bạn có thể đọc lại sau khi mua.</p>
+      <ul className="free-overview-offer-benefits">
+        <li><strong>9 chương theo lá số của bạn</strong>, có công việc, tiền bạc, tình cảm và gia đình.</li>
+        <li><strong>Vận trình 12 tháng</strong> và gợi ý việc nên ưu tiên trong 30–90 ngày tới.</li>
+      </ul>
       <button type="button" className="btn btn-primary btn-large free-overview-final-cta"
         popoverTarget={premiumReadingModalId(chartId)} data-ad-click={remaining === 0 ? "full_offer_bottom_clicked" : undefined}
-        data-chart-id={chartId} data-cta-location="free_overview_bottom">
-        {remaining > 0 ? "Dùng lượt đã mua" : `Xem các gói từ ${formatVnd(FULL_READING_PACKAGES[0].amountVnd)}`} <ArrowRight size={18} aria-hidden="true" />
+        data-chart-id={chartId} data-cta-location="free_overview_sample">
+        {remaining > 0 ? "Dùng lượt đã mua" : `Chọn gói từ ${formatVnd(FULL_READING_PACKAGES[0].amountVnd)}`} <ArrowRight size={18} aria-hidden="true" />
       </button>
+      <p className="free-overview-offer-note">{remaining > 0 ? "Dùng 1 lượt để mở bản chuyên sâu cho lá số này." : "Trả một lần, có thể đọc lại. Mua và xem không cần đăng nhập."}</p>
     </section>
   );
 
@@ -179,6 +183,7 @@ export function FreeOverviewReadingExperience({
         </nav>
         <a className="chart-reading-jump" href="#chart-palaces">Về bàn lá số</a>
       </section>
+      {finalOffer}
 
       {sections.map(section => {
         const Icon = SECTION_META[section.number].icon;
@@ -219,7 +224,6 @@ export function FreeOverviewReadingExperience({
           </section>
         );
       })}
-      {finalOffer}
     </div>
   );
 }

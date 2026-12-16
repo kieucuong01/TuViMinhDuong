@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CheckCircle2, LockKeyhole, Sparkles } from "lucide-react";
+import { CheckCircle2, LockKeyhole } from "lucide-react";
 import { premiumReadingModalId } from "@/components/premium-reading-target";
 import { formatVnd } from "@/lib/format";
 import { FULL_READING_PACKAGES } from "@/lib/full-reading-packages";
@@ -27,7 +27,6 @@ export function PersonalizedReportOutline({
   items,
   unlocked,
   remaining = 0,
-  isSignedIn,
   canReadFullOverview,
   canCheckoutFull,
 }: {
@@ -35,7 +34,6 @@ export function PersonalizedReportOutline({
   items: ReportOutlineItem[];
   unlocked: boolean;
   remaining?: number;
-  isSignedIn: boolean;
   canReadFullOverview: boolean;
   canCheckoutFull: boolean;
 }) {
@@ -51,28 +49,13 @@ export function PersonalizedReportOutline({
       {...(!unlocked && canCheckoutFull && remaining === 0 ? { "data-ad-view": "full_offer_viewed" } : {})}
     >
       <div className="personal-report-outline-heading">
-        <div>
-          <p className="eyebrow">
-            {unlocked
-              ? "Bản FULL đã mở"
-              : !isSignedIn
-                ? "Xem trước giá trị bản FULL"
-                : canReadFullOverview
-                  ? "Luận giải chuyên sâu"
-                  : "Bản FULL được bảo vệ"}
-          </p>
-          <h2 id="personal-report-outline-title">Bản FULL 9 chương cá nhân hóa</h2>
-          <p>Luận giải nối trực tiếp bốn insight miễn phí với các cung, sao, đại vận và vận năm trong chính lá số này.</p>
-        </div>
-        <span className="personal-report-outline-badge">
-          <Sparkles size={16} aria-hidden="true" />
-          {items.length} chương
-        </span>
+        {unlocked ? <p className="eyebrow">Bản chuyên sâu đã mở</p> : null}
+        <h2 id="personal-report-outline-title">{items.length} chương trong bản chuyên sâu</h2>
       </div>
 
       <ol className="personal-report-outline-list">{renderOutlineItems(previewItems, 0, unlocked)}</ol>
       {remainingItems.length ? (
-        <details className="personal-report-outline-details" open={!isSignedIn || unlocked}>
+        <details className="personal-report-outline-details" open={unlocked}>
           <summary>Xem {remainingItems.length} chương còn lại</summary>
           <ol className="personal-report-outline-list" start={4}>
             {renderOutlineItems(remainingItems, 3, unlocked)}
@@ -82,7 +65,7 @@ export function PersonalizedReportOutline({
 
       {unlocked ? (
         <Link className="btn btn-primary personal-report-outline-cta" href={`/la-so/${chartId}/nang-cao`}>
-          Đọc lại bản FULL
+          Đọc lại bản chuyên sâu
         </Link>
       ) : (
         <div className="personal-report-outline-offer">

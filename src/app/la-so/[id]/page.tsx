@@ -227,17 +227,18 @@ export default async function ChartPage({
         </div>
         {paymentNotice ? <p className="chart-checkout-notice" role="status">{paymentNotice}</p> : null}
         {activeView === "la-so" && <nav id="chon-cach-xem" className="chart-reading-choices" aria-label="Chọn cách xem lá số">
-          <div>
-            <a href="#luan-giai" className="btn btn-primary">Đọc luận giải</a>
-            <p>Chọn chủ đề và đọc theo nhịp của bạn.</p>
+          <div className="chart-reading-main-links">
+            <a href="#luan-giai" className="btn btn-primary">{activeReading ? "Đọc luận giải" : "Đọc luận giải miễn phí"}</a>
+            {canShowPaidPreview && visibleFreeOverviewStatus?.content ? (
+              <a href="#doc-thu-ban-chuyen-sau" className="btn btn-ghost">Đọc thử bản chuyên sâu</a>
+            ) : null}
           </div>
-          <div>
+          <div className="chart-reading-other-links">
+            <a href="#chart-palaces" className="chart-reading-jump">Xem bàn lá số 12 cung</a>
             {(!record.userId || record.userId === user?.id || user?.role === "ADMIN")
               ? <QuanChartLink input={record.chart.input} />
               : <Link href="/tu-vi-quan?visit=tuvi" className="btn btn-ghost" prefetch={false}>Xem trực tiếp 3D</Link>}
-            <p>Vào Tử Vi Quán để trò chuyện với Thầy.</p>
           </div>
-          <a href="#chart-palaces" className="chart-reading-jump">Xem bàn lá số 12 cung</a>
         </nav>}
 
         <details className="mb-4">
@@ -327,7 +328,6 @@ export default async function ChartPage({
               items={reportOutline}
               unlocked={hasAdvancedReading}
               remaining={remaining}
-              isSignedIn={Boolean(user)}
               canReadFullOverview={canReadFullOverview}
               canCheckoutFull={canCheckoutFull}
             /> : null}

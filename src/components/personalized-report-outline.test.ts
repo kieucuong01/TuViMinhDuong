@@ -16,7 +16,6 @@ describe("personalized FULL report offer", () => {
         chartId: "chart-1",
         items,
         unlocked: false,
-        isSignedIn: false,
         canReadFullOverview: false,
         canCheckoutFull: true,
       }),
@@ -24,10 +23,10 @@ describe("personalized FULL report offer", () => {
 
     expect(html).toContain('<section id="personal-report-outline"');
     expect(html).toContain('aria-labelledby="personal-report-outline-title"');
-    expect(html).toContain("Bản FULL 9 chương cá nhân hóa");
+    expect(html).toContain("9 chương trong bản chuyên sâu");
     for (const item of items) expect(html).toContain(item.title);
     expect(html).toContain("<details");
-    expect(html).toContain(" open=\"\"");
+    expect(html).not.toContain(" open=\"\"");
     expect(html).toContain("Đọc lại không mất thêm phí");
     expect(html).toContain("Tặng 3 câu hỏi với Cố vấn AI");
     expect(html).toMatch(/Từ 199\.000\s*₫/);
@@ -44,7 +43,6 @@ describe("personalized FULL report offer", () => {
         chartId: "chart-1",
         items,
         unlocked: false,
-        isSignedIn: true,
         canReadFullOverview: true,
         canCheckoutFull: true,
       }),
@@ -62,7 +60,6 @@ describe("personalized FULL report offer", () => {
         chartId: "chart-1",
         items,
         unlocked: false,
-        isSignedIn: true,
         canReadFullOverview: false,
         canCheckoutFull: false,
       }),
@@ -80,13 +77,12 @@ describe("personalized FULL report offer", () => {
         chartId: "chart-1",
         items,
         unlocked: true,
-        isSignedIn: true,
         canReadFullOverview: true,
         canCheckoutFull: true,
       }),
     );
 
-    expect(html).toContain("Bản FULL đã mở");
+    expect(html).toContain("Bản chuyên sâu đã mở");
     expect(html).toContain('href="/la-so/chart-1/nang-cao"');
     expect(html).not.toContain("Mở lựa chọn thanh toán");
     expect(html).not.toContain("full_offer_viewed");

@@ -28,14 +28,13 @@ export function ChartRetentionPanel({
         <div className="chart-retention-copy">
           <BookmarkPlus aria-hidden="true" size={22} />
           <div>
-            <p className="eyebrow">Đọc lại bất cứ lúc nào</p>
-            <h2 id="chart-retention-title">Giữ lại lá số này để xem tiếp khi cần</h2>
-            <p>Đăng nhập để lá số vừa lập không bị lạc mất; lần sau bạn có thể mở lại đúng kết quả này mà không cần nhập lại thông tin.</p>
+            <h2 id="chart-retention-title">Lưu lá số vào tài khoản</h2>
+            <p>Bạn có thể đăng nhập để lưu lá số miễn phí và tìm lại dễ hơn.</p>
           </div>
         </div>
         <Link
           href={loginModalHref(chartPath, undefined, chartPath)}
-          className="btn btn-primary chart-retention-action"
+          className="btn btn-ghost chart-retention-action"
           data-ad-click="login_gate_clicked"
           prefetch={false}
         >

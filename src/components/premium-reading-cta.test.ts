@@ -25,7 +25,7 @@ describe("premium reading package checkout", () => {
     expect(html.match(/name="packageKey"/g)).toHaveLength(3);
     expect(html).toMatch(/checked=""[^>]*value="personal"|value="personal"[^>]*checked=""/);
     for (const [slots, price] of [[1, "199.000"], [3, "499.000"], [6, "799.000"]]) {
-      expect(html).toContain(`${slots} bản luận giải`);
+      expect(html).toContain(`${slots} người`);
       expect(html).toContain(price);
     }
     expect(html).toContain("Thanh toán một lần");
@@ -55,7 +55,8 @@ describe("premium reading package checkout", () => {
     expect(html).toMatch(/checked=""[^>]*value="family"|value="family"[^>]*checked=""/);
     expect(html).toContain('name="email"');
     expect(html).toContain('data-ad-event="begin_checkout"');
-    expect(html).toContain("/la-so");
+    expect(html).toContain("Lá số của tôi");
+    expect(html).toContain("Không cần đăng nhập");
     expect(html).not.toContain("/dang-nhap");
   });
 

@@ -95,6 +95,7 @@ export function PremiumReadingCta({
       ref={popover}
       id={modalId}
       className="premium-confirm-modal premium-confirm-popover"
+      role="dialog"
       aria-labelledby="premium-confirm-title"
       popover="auto"
       data-testid="premium-reading-confirm-modal"
@@ -103,7 +104,7 @@ export function PremiumReadingCta({
       <button type="button" className="premium-confirm-close" aria-label="Đóng" popoverTarget={modalId} popoverTargetAction="hide">
         <X size={18} />
       </button>
-      <span className="premium-confirm-icon" aria-hidden="true"><Sparkles size={26} /></span>
+      {remaining > 0 ? <span className="premium-confirm-icon" aria-hidden="true"><Sparkles size={26} /></span> : null}
       <h2 id="premium-confirm-title" tabIndex={-1}>{remaining > 0 ? "Dùng lượt luận giải đã mua" : "Chọn gói luận giải"}</h2>
       {remaining > 0 ? (
         <>
@@ -118,57 +119,56 @@ export function PremiumReadingCta({
         </>
       ) : showingCheckout ? (
         <>
-          <p>Mỗi người có một bản luận giải 9 chương. Thanh toán một lần và đọc lại bất cứ lúc nào.</p>
+          <p>Mỗi người có một bản 9 chương. Thanh toán một lần{requiresCheckoutEmail ? ". Không cần đăng nhập." : "."}</p>
           <form
-        action={checkoutFullReadingAction}
-        onSubmit={() => {
-          if (sessionField.current) sessionField.current.value = getClientFunnelSessionId();
-          reportFirstPartyFunnelEvent("full_checkout_submit", { tool: "full_reading", placement: "full_offer_modal" });
-        }}
-        className="premium-confirm-actions"
-        data-ad-event="begin_checkout"
-        data-ad-method="payos"
-        data-chart-id={chartId}
-        data-ad-placement="full_offer_modal"
-        data-loading-message="Đang mở PayOS..."
-      >
-        <input type="hidden" name="chartId" value={chartId} />
-        <input ref={sessionField} type="hidden" name="funnel_session_id" />
-        <fieldset className="full-reading-package-options">
-          <legend className="sr-only">Gói luận giải</legend>
-          {FULL_READING_PACKAGES.map((pack) => (
-            <label className="full-reading-package-choice" key={pack.key}>
-              <input type="radio" name="packageKey" value={pack.key} checked={packageKey === pack.key} onChange={() => setPackageKey(pack.key)} />
-              <span><strong>{pack.label}</strong><small>{pack.slots} bản luận giải</small></span>
-              <strong className="full-reading-package-amount">{formatVnd(pack.amountVnd)}</strong>
-            </label>
-          ))}
-        </fieldset>
-        <p className="premium-confirm-package-note" aria-live="polite">
-          Bản đầu tiên dành cho <strong>{fullName}</strong>.
-          {activePackage.slots > 1 ? <> {activePackage.slots - 1} lượt còn lại sẽ có trong <Link href="/la-so">Lá số của tôi</Link>.</> : null}
-        </p>
-        {requiresCheckoutEmail ? (
-          <label className="premium-confirm-email">
-            <span>Email giao dịch</span>
-            <input
-              name="email"
-              type="email"
-              autoComplete="email"
-              placeholder="ban@email.com"
-              required
-            />
-            <small>Dùng để đối soát và hỗ trợ khôi phục giao dịch.</small>
-          </label>
-        ) : null}
-        <div className="premium-confirm-price" aria-live="polite">
-          <span>Tổng thanh toán</span>
-          <strong>{formatVnd(activePackage.amountVnd)}</strong>
-        </div>
-        <LoadingSubmitButton className="btn btn-primary" loadingText="Đang mở PayOS..." data-testid="premium-reading-confirm-submit">
-          Thanh toán qua PayOS
-        </LoadingSubmitButton>
-      </form>
+            action={checkoutFullReadingAction}
+            onSubmit={() => {
+              if (sessionField.current) sessionField.current.value = getClientFunnelSessionId();
+              reportFirstPartyFunnelEvent("full_checkout_submit", { tool: "full_reading", placement: "full_offer_modal" });
+            }}
+            className="premium-confirm-actions premium-confirm-payos"
+            data-ad-event="begin_checkout"
+            data-ad-method="payos"
+            data-chart-id={chartId}
+            data-ad-placement="full_offer_modal"
+            data-loading-message="Đang mở PayOS..."
+          >
+            <input type="hidden" name="chartId" value={chartId} />
+            <input ref={sessionField} type="hidden" name="funnel_session_id" />
+            <fieldset className="full-reading-package-options">
+              <legend className="sr-only">Gói luận giải</legend>
+              {FULL_READING_PACKAGES.map((pack) => (
+                <label className="full-reading-package-choice" key={pack.key}>
+                  <input type="radio" name="packageKey" value={pack.key} checked={packageKey === pack.key} onChange={() => setPackageKey(pack.key)} />
+                  <span><strong>{pack.label}</strong><small>{pack.slots} người</small></span>
+                  <strong className="full-reading-package-amount">{formatVnd(pack.amountVnd)}</strong>
+                </label>
+              ))}
+            </fieldset>
+            <p className="premium-confirm-package-note" aria-live="polite">
+              {activePackage.slots > 1 ? "Bản đầu tiên dành cho " : "Mở luận giải cho "}<strong>{fullName}</strong>.
+              {activePackage.slots > 1 ? <> Bạn quản lý {activePackage.slots - 1} lượt còn lại trong <span className="font-semibold">Lá số của tôi</span>.</> : null}
+            </p>
+            {requiresCheckoutEmail ? (
+              <div className="premium-confirm-email">
+                <label htmlFor={`${modalId}-email`}>Email giao dịch</label>
+                <input
+                  id={`${modalId}-email`}
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  aria-describedby={`${modalId}-email-help`}
+                  placeholder="ban@email.com"
+                  required
+                />
+                <small id={`${modalId}-email-help`}>Dùng để đối soát nếu bạn cần tìm lại đơn.</small>
+              </div>
+            ) : null}
+            <LoadingSubmitButton className="btn btn-primary" loadingText="Đang mở PayOS..." data-testid="premium-reading-confirm-submit">
+              Thanh toán {formatVnd(activePackage.amountVnd)}
+            </LoadingSubmitButton>
+            <p className="premium-confirm-payment-method">Tiếp tục sang PayOS để quét mã QR ngân hàng.</p>
+          </form>
         </>
       ) : <p>Thanh toán đang tạm dừng. Bạn có thể quay lại lá số và thử sau.</p>}
     </section>

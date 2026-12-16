@@ -46,11 +46,11 @@ describe("POST /api/analytics/funnel", () => {
   });
 
   it("classifies a premium offer impression from the request device", async () => {
-    const offer = { ...body, name: "full_offer_view", tool: "full_reading", placement: "free_overview_bottom" };
+    const offer = { ...body, name: "full_offer_view", tool: "full_reading", placement: "free_overview_sample" };
     const response = await POST(request(offer, { "sec-ch-ua-mobile": "?1" }));
     expect(response.status).toBe(202);
     expect(mocks.recordFunnelEventBestEffort).toHaveBeenCalledWith(expect.objectContaining({
-      name: "full_offer_view", tool: "full_reading", resultBand: "mobile", placement: "free_overview_bottom",
+      name: "full_offer_view", tool: "full_reading", resultBand: "mobile", placement: "free_overview_sample",
     }));
     expect((await POST(request({ ...offer, resultBand: "desktop" }))).status).toBe(400);
     expect((await POST(request({ ...offer, name: "paid" }))).status).toBe(400);

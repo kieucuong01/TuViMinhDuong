@@ -63,7 +63,7 @@ Bạn hợp môi trường có quyền chủ động.
 };
 
 describe("FreeOverviewLoader seed-first LLM refresh gate", () => {
-  it("shows a chart-grounded reading sample after the final free topic and uses the starting package price", () => {
+  it("shows a chart-grounded reading sample between the free summary and detailed topics", () => {
     const chart = generateTuViChart(CHART_FIXTURES[0].input);
     const preview = buildPaidReadingPreview(chart);
     expect(preview).not.toBeNull();
@@ -80,10 +80,12 @@ describe("FreeOverviewLoader seed-first LLM refresh gate", () => {
     expect(html).toContain("Đọc thử bản luận giải chuyên sâu");
     expect(html).toContain(preview?.evidence);
     expect(html).toContain(preview?.finding);
-    expect(html.indexOf('id="doc-thu-ban-chuyen-sau"')).toBeGreaterThan(html.indexOf('id="free-insight-4"'));
-    expect(html).toMatch(/Xem các gói từ 199\.000\s*₫/);
+    const samplePosition = html.indexOf('id="doc-thu-ban-chuyen-sau"');
+    expect(samplePosition).toBeGreaterThan(html.indexOf('id="chu-de-luan-giai"'));
+    expect(samplePosition).toBeLessThan(html.indexOf('id="free-insight-1"'));
+    expect(html).toMatch(/Chọn gói từ 199\.000\s*₫/);
     expect(html).toContain('data-ad-view="full_offer_bottom_viewed"');
-    expect(html).toContain('data-cta-location="free_overview_bottom"');
+    expect(html).toContain('data-cta-location="free_overview_sample"');
     expect(html).toContain('popoverTarget="premium-confirm-chart-1"');
 
     const restrictedHtml = renderToStaticMarkup(createElement(FreeOverviewLoader, { ...props, canCheckoutFull: false }));
@@ -197,7 +199,7 @@ Hãy viết một việc có thể thử ngay.
     expect(html).toContain('data-ad-view="free_overview_section_viewed"');
     expect(html).not.toContain("[Block Nội dung");
     expect(html).not.toContain('href="#personal-report-outline"');
-    expect(html).toMatch(/Xem các gói từ 199\.000\s*₫/);
+    expect(html).toMatch(/Chọn gói từ 199\.000\s*₫/);
     expect(html).toContain('data-ad-click="full_offer_bottom_clicked"');
     expect(html).not.toContain("free-overview-typing-cursor");
   });
